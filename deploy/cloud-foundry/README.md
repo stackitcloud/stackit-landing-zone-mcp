@@ -17,22 +17,18 @@ Use the Linux x64 package for `cflinuxfs4`. The app uses the platform-provided `
 
 Configure an OAuth 2.1 issuer and public JWKS HTTPS URL for the environment. The issuer must mint JWT access tokens with the exact MCP URL as the audience and `landing-zone:configure` as a scope. It must support the client registration and authorization flow of the intended MCP clients. Discovery metadata is available on the MCP host. The server verifies tokens and has no access to the Configurator database or STACKIT deployment credentials.
 
-The Configurator platform root provisions the dedicated organizations. Its production runtime root owns both CNAMEs in the existing DNS zone. After signing in as the dedicated organization manager, set `MCP_CF_ORG_GUID` from the protected platform output and run `deploy/cloud-foundry/configure-space.sh dev` or `... prod` once. It creates the `mcp` space, disables SSH, registers the private domain and returns the space GUID. Use a Space Developer for subsequent app pushes.
+The Configurator operator pipeline provisions the dedicated organizations in its `platform` root. Apply that root before `runtime`, which provisions the `mcp` spaces, private domains and space-scoped release keys. Its production runtime owns both CNAMEs in the existing DNS zone.
 
 ## GitHub Actions
 
 The build uses the Accelerator commit in `deploy/accelerator.lock`, runs the integration tests, checks the packaged service without network access, and uploads the Linux and portable archives with SHA-256 checksums. The build job has no deployment environment or Cloud Foundry credentials.
 
-Configure the two protected GitHub Environments `lzc-dev-mcp-release` and `lzc-prod-mcp-release`. Use each environment's own Cloud Foundry account with the Space Developer role in the dedicated `mcp` space.
-
-| Kind | Name | Value |
+| GitHub Environment | Kind | Entries |
 | --- | --- | --- |
-| Secret | `MCP_CF_USERNAME` | Space deployer username |
-| Secret | `MCP_CF_PASSWORD` | Space deployer password |
-| Variable | `MCP_CF_API_URL` | Cloud Foundry API URL for the environment |
-| Variable | `MCP_CF_ORG_GUID` | Dedicated organization GUID from the Configurator platform output |
-| Variable | `MCP_CF_SPACE_GUID` | Dedicated `mcp` space GUID from space setup |
-| Variable | `MCP_OAUTH_ISSUER` | Environment's OAuth issuer HTTPS URL |
-| Variable | `MCP_OAUTH_JWKS_URL` | Environment's access-token verifier JWKS HTTPS URL |
+| `lzc-dev-mcp-release` | Secrets | `LZC_WORKLOAD_ACCESS_KEY`, `LZC_WORKLOAD_SECRET_KEY`, `LZC_STATE_KEY_PLATFORM`, `LZC_STATE_KEY_RUNTIME` |
+| `lzc-prod-mcp-release` | Secret | `MCP_RELEASE_BINDINGS` |
+| Both, separately | Variables | `MCP_OAUTH_ISSUER`, `MCP_OAUTH_JWKS_URL` |
+
+Dev reads only the named `mcp_cf_target` and `mcp_release_binding` outputs from the two encrypted operator states in `lzc-dev-state-7dbff805`. It validates the Dev project, CF organization and space before logging in. Prod uses the dedicated `mcp_release_binding` runtime output as the value of `MCP_RELEASE_BINDINGS`. Transfer that output directly to the protected GitHub Environment using stdin or the GitHub secrets UI, outside chat and logs. It contains only the MCP API destination and space-scoped deployer. Prod uses no STACKIT service-account key or state keys. Keep the existing Configurator `LZC_RELEASE_BINDINGS` and customer access profiles separate from both MCP environments.
 
 Under **Actions**, select **MCP Build and Release**, then **Run workflow** on `poc/configuration`, the current release branch. `build` produces the archives. `dev` deploys the build after the Dev environment approval. `dev-and-prod` verifies Dev first, then waits for Prod approval and deploys the same archive with the same checksum. The deploy job verifies HTTPS health, public OAuth discovery, and the rejection of unauthenticated MCP calls. For a separate authenticated release check, `push.sh` accepts a protected file containing a short-lived token via `MCP_SMOKE_TOKEN_FILE`.

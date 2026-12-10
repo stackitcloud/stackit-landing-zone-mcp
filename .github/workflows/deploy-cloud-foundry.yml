@@ -47,30 +47,30 @@ jobs:
           tar -xzf "$RUNNER_TEMP/cf.tgz" -C "$RUNNER_TEMP/mcp-bin" cf8
           ln -s cf8 "$RUNNER_TEMP/mcp-bin/cf"
           printf '%s\n' "$RUNNER_TEMP/mcp-bin" >> "$GITHUB_PATH"
-      - name: Sign in with the protected space deployer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.23.0'
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        if: inputs.stage == 'dev'
+        with:
+          tofu_version: '1.12.6'
+          tofu_wrapper: false
+      - name: Sign in with the dedicated Dev deployer from protected operator state
+        if: inputs.stage == 'dev'
         env:
-          CF_API_URL: ${{ vars.MCP_CF_API_URL }}
-          CF_USERNAME: ${{ secrets.MCP_CF_USERNAME }}
-          CF_PASSWORD: ${{ secrets.MCP_CF_PASSWORD }}
-          MCP_CF_ORG_GUID: ${{ vars.MCP_CF_ORG_GUID }}
-          MCP_CF_SPACE_GUID: ${{ vars.MCP_CF_SPACE_GUID }}
-          MCP_OAUTH_ISSUER: ${{ vars.MCP_OAUTH_ISSUER }}
-          MCP_OAUTH_JWKS_URL: ${{ vars.MCP_OAUTH_JWKS_URL }}
-        run: |
-          : "${CF_API_URL:?Set MCP_CF_API_URL in the protected environment}"
-          : "${CF_USERNAME:?Set MCP_CF_USERNAME in the protected environment}"
-          : "${CF_PASSWORD:?Set MCP_CF_PASSWORD in the protected environment}"
-          : "${MCP_CF_ORG_GUID:?Set the dedicated org GUID}"
-          : "${MCP_CF_SPACE_GUID:?Set the dedicated space GUID}"
-          : "${MCP_OAUTH_ISSUER:?Set the MCP OAuth issuer}"
-          : "${MCP_OAUTH_JWKS_URL:?Set the MCP JWKS URL}"
-          cf api "$CF_API_URL"
-          cf auth
+          LZC_WORKLOAD_ACCESS_KEY: ${{ secrets.LZC_WORKLOAD_ACCESS_KEY }}
+          LZC_WORKLOAD_SECRET_KEY: ${{ secrets.LZC_WORKLOAD_SECRET_KEY }}
+          LZC_STATE_KEY_PLATFORM: ${{ secrets.LZC_STATE_KEY_PLATFORM }}
+          LZC_STATE_KEY_RUNTIME: ${{ secrets.LZC_STATE_KEY_RUNTIME }}
+        run: deploy/cloud-foundry/read-dev-binding.sh
+      - name: Sign in with the isolated Prod release binding
+        if: inputs.stage == 'prod'
+        env:
+          MCP_RELEASE_BINDINGS: ${{ secrets.MCP_RELEASE_BINDINGS }}
+        run: node deploy/cloud-foundry/release-binding.mjs prod
       - name: Deploy and verify the HTTPS endpoint
         env:
           MCP_STAGE: ${{ inputs.stage }}
-          MCP_CF_ORG_GUID: ${{ vars.MCP_CF_ORG_GUID }}
-          MCP_CF_SPACE_GUID: ${{ vars.MCP_CF_SPACE_GUID }}
           MCP_OAUTH_ISSUER: ${{ vars.MCP_OAUTH_ISSUER }}
           MCP_OAUTH_JWKS_URL: ${{ vars.MCP_OAUTH_JWKS_URL }}
         run: deploy/cloud-foundry/push.sh "$MCP_STAGE" "$RUNNER_TEMP/mcp-artifact/stackit-landing-zone-mcp"
