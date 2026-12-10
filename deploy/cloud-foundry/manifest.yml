@@ -14,5 +14,6 @@ applications:
     env:
       NODE_ENV: production
       LZ_MCP_PUBLIC_ORIGIN: https://((MCP_DOMAIN))
+      LZ_MCP_AUTH_MODE: ((MCP_AUTH_MODE))
       LZ_MCP_OAUTH_ISSUER: ((MCP_OAUTH_ISSUER))
       LZ_MCP_OAUTH_JWKS_URL: ((MCP_OAUTH_JWKS_URL))

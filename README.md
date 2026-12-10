@@ -22,7 +22,7 @@ For a local Streamable HTTP test, set `LZ_MCP_HTTP_PORT=18767` and run the same 
 
 `node scripts/package.mjs /path/to/clean/accelerator /new/output/directory [ref]` prepares an offline runtime. Build with Node.js 24.23.0 and npm 11.19.0. Set `LZ_MCP_NODE_LICENSE` to the license file matching the Node binary to include a redistributable runtime for the build platform. The selected checkout must be on the requested ref. The bundle records the exact source commit.
 
-See the [local and Cloud Foundry instructions](deploy/cloud-foundry/README.md) for client setup and Dev/Prod access. The hosted service authenticates MCP calls through the configured OAuth resource server integration.
+See the [local and Cloud Foundry instructions](deploy/cloud-foundry/README.md) for client setup and Dev/Prod access. The initial hosted release allows anonymous calls. The same service supports an OAuth-authenticated mode.
 
 GitHub Actions builds both offline packages without deployment credentials. The manual release workflow uses the same checksummed Linux package for Dev and, when selected, Prod after successful Dev verification. See the [GitHub Environment setup](deploy/cloud-foundry/README.md#github-actions) for scoped Cloud Foundry credentials.
 

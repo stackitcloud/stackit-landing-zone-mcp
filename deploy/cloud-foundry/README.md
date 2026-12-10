@@ -15,7 +15,9 @@ For clients that connect over HTTP, run `LZ_MCP_HTTP_PORT=18767 ./start-local.sh
 
 Use the Linux x64 package for `cflinuxfs4`. The app uses the platform-provided `PORT`, exposes `/healthz` for CF readiness and serves Streamable HTTP at `/mcp`. The deployment script checks the target before it pushes and runs an HTTPS smoke check afterwards.
 
-Configure an OAuth 2.1 issuer and public JWKS HTTPS URL for the environment. The issuer must mint JWT access tokens with the exact MCP URL as the audience and `landing-zone:configure` as a scope. It must support the client registration and authorization flow of the intended MCP clients. Discovery metadata is available on the MCP host. The server verifies tokens and has no access to the Configurator database or STACKIT deployment credentials.
+The initial setting `MCP_AUTH_MODE=none` exposes the Dev and Prod `/mcp` endpoints anonymously over HTTPS. Anyone who can reach the endpoint can call its tools. This mode works without an OAuth registration or identity provider. The service compiles caller-provided configuration and has no access to the Configurator database or STACKIT deployment credentials.
+
+To enable OAuth later, set `MCP_AUTH_MODE=oauth`, `MCP_OAUTH_ISSUER` and `MCP_OAUTH_JWKS_URL` in the protected GitHub Environment. The issuer must support the client registration and authorization flow of the intended MCP clients and mint JWT access tokens with the exact MCP URL as the audience and `landing-zone:configure` as a scope.
 
 The Configurator operator pipeline provisions the dedicated organizations in its `platform` root. Apply that root before `runtime`, which provisions the `mcp` spaces, private domains and space-scoped release keys. Its production runtime owns both CNAMEs in the existing DNS zone.
 
@@ -27,8 +29,9 @@ The build uses the Accelerator commit in `deploy/accelerator.lock`, runs the int
 | --- | --- | --- |
 | `lzc-dev-mcp-release` | Secrets | `LZC_WORKLOAD_ACCESS_KEY`, `LZC_WORKLOAD_SECRET_KEY`, `LZC_STATE_KEY_PLATFORM`, `LZC_STATE_KEY_RUNTIME` |
 | `lzc-prod-mcp-release` | Secret | `MCP_RELEASE_BINDINGS` |
-| Both, separately | Variables | `MCP_OAUTH_ISSUER`, `MCP_OAUTH_JWKS_URL` |
+| Both, separately | Variable | `MCP_AUTH_MODE` defaults to `none`. |
+| Environments with OAuth enabled | Variables | `MCP_OAUTH_ISSUER`, `MCP_OAUTH_JWKS_URL` |
 
 Dev reads only the named `mcp_cf_target` and `mcp_release_binding` outputs from the two encrypted operator states in `lzc-dev-state-7dbff805`. It validates the Dev project, CF organization and space before logging in. Prod uses the dedicated `mcp_release_binding` runtime output as the value of `MCP_RELEASE_BINDINGS`. Transfer that output directly to the protected GitHub Environment using stdin or the GitHub secrets UI, outside chat and logs. It contains only the MCP API destination and space-scoped deployer. Prod uses no STACKIT service-account key or state keys. Keep the existing Configurator `LZC_RELEASE_BINDINGS` and customer access profiles separate from both MCP environments.
 
-Under **Actions**, select **MCP Build and Release**, then **Run workflow** on `poc/configuration`, the current release branch. `build` produces the archives. `dev` deploys the build after the Dev environment approval. `dev-and-prod` verifies Dev first, then waits for Prod approval and deploys the same archive with the same checksum. The deploy job verifies HTTPS health, public OAuth discovery, and the rejection of unauthenticated MCP calls. For a separate authenticated release check, `push.sh` accepts a protected file containing a short-lived token via `MCP_SMOKE_TOKEN_FILE`.
+Under **Actions**, select **MCP Build and Release**, then **Run workflow** on `poc/configuration`, the current release branch. `build` produces the archives. `dev` deploys the build after the Dev environment approval. `dev-and-prod` verifies Dev first, then waits for Prod approval and deploys the same archive with the same checksum. The deploy job checks HTTPS health and calls a tool without a token in `none` mode. In `oauth` mode, it checks OAuth metadata and rejection of unauthenticated calls. For a separate authenticated release check, `push.sh` accepts a protected file containing a short-lived token via `MCP_SMOKE_TOKEN_FILE`.

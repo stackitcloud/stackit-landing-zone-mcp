@@ -11,8 +11,15 @@ case "$1" in
 esac
 bundle=$(CDPATH= cd -- "$2" && pwd)
 manifest=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/manifest.yml
-: "${MCP_OAUTH_ISSUER:?Set the environment OAuth issuer URL}"
-: "${MCP_OAUTH_JWKS_URL:?Set the environment OAuth JWKS URL}"
+export MCP_AUTH_MODE="${MCP_AUTH_MODE:-none}"
+case "$MCP_AUTH_MODE" in
+  none) MCP_OAUTH_ISSUER=; MCP_OAUTH_JWKS_URL= ;;
+  oauth)
+    : "${MCP_OAUTH_ISSUER:?Set the environment OAuth issuer URL}"
+    : "${MCP_OAUTH_JWKS_URL:?Set the environment OAuth JWKS URL}"
+    ;;
+  *) echo 'MCP_AUTH_MODE must be none or oauth.' >&2; exit 2 ;;
+esac
 : "${MCP_CF_ORG_GUID:?Set the dedicated Cloud Foundry organization GUID}"
 : "${MCP_CF_SPACE_GUID:?Set the dedicated Cloud Foundry space GUID}"
 test -x "$bundle/runtime/node"
@@ -21,9 +28,14 @@ cf target -o "$organization" -s mcp
 test "$(cf org "$organization" --guid)" = "$MCP_CF_ORG_GUID"
 test "$(cf space mcp --guid)" = "$MCP_CF_SPACE_GUID"
 
-cf push -f "$manifest" -p "$bundle" --strategy rolling \
-  --var "INSTANCES=$instances" --var "MCP_DOMAIN=$domain" \
-  --var "MCP_OAUTH_ISSUER=$MCP_OAUTH_ISSUER" --var "MCP_OAUTH_JWKS_URL=$MCP_OAUTH_JWKS_URL"
+vars_file=$(mktemp)
+trap 'rm -f -- "$vars_file"' EXIT
+INSTANCES="$instances" MCP_DOMAIN="$domain" MCP_OAUTH_ISSUER="$MCP_OAUTH_ISSUER" \
+  MCP_OAUTH_JWKS_URL="$MCP_OAUTH_JWKS_URL" "$bundle/runtime/node" --input-type=module > "$vars_file" <<'JS'
+const { INSTANCES, MCP_DOMAIN, MCP_AUTH_MODE, MCP_OAUTH_ISSUER, MCP_OAUTH_JWKS_URL } = process.env;
+console.log(JSON.stringify({ INSTANCES: Number(INSTANCES), MCP_DOMAIN, MCP_AUTH_MODE, MCP_OAUTH_ISSUER, MCP_OAUTH_JWKS_URL }));
+JS
+cf push -f "$manifest" -p "$bundle" --strategy rolling --vars-file "$vars_file"
 
 MCP_DEPLOY_ORIGIN="https://$domain" "$bundle/runtime/node" --input-type=module <<'JS'
 import { readFile } from 'node:fs/promises';
@@ -41,22 +53,35 @@ do {
   if (!ready) await new Promise((resolve) => setTimeout(resolve, 10000));
 } while (!ready && Date.now() < deadline);
 assert.ok(ready, 'CF route failed HTTPS readiness');
-const metadata = await fetch(discovery, opts());
-assert.equal(metadata.status, 200);
-assert.equal((await metadata.json()).resource, endpoint);
 const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
-const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
-const request = () => ({ ...opts(), method: 'POST', headers, body });
-const denied = await fetch(endpoint, request());
-assert.equal(denied.status, 401);
-assert.ok(denied.headers.get('www-authenticate')?.includes(discovery));
-const tokenFile = process.env.MCP_SMOKE_TOKEN_FILE;
-if (tokenFile) {
-  headers.Authorization = `Bearer ${(await readFile(tokenFile, 'utf8')).trim()}`;
-  const response = await fetch(endpoint, request());
+const request = (method, params = {}) => fetch(endpoint, {
+  ...opts(), method: 'POST', headers,
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+});
+async function listTools() {
+  const response = await request('tools/list');
   assert.equal(response.status, 200);
   const tools = (await response.json()).result.tools;
   assert.ok(tools.some(({ name }) => name === 'export_platform_tfvars'));
 }
-console.log(`MCP route verified with ${tokenFile ? 'authenticated tool discovery' : 'HTTPS and OAuth discovery'}.`);
+if (process.env.MCP_AUTH_MODE === 'none') {
+  await listTools();
+  const response = await request('tools/call', { name: 'find_platform_templates', arguments: { centralNetwork: false } });
+  assert.equal(response.status, 200);
+  assert.ok((await response.json()).result.structuredContent.matches.some(({ id }) => id === 'standalone'));
+  console.log('HTTPS MCP tool discovery and invocation verified without credentials.');
+} else {
+  const metadata = await fetch(discovery, opts());
+  assert.equal(metadata.status, 200);
+  assert.equal((await metadata.json()).resource, endpoint);
+  const denied = await request('tools/list');
+  assert.equal(denied.status, 401);
+  assert.ok(denied.headers.get('www-authenticate')?.includes(discovery));
+  const tokenFile = process.env.MCP_SMOKE_TOKEN_FILE;
+  if (tokenFile) {
+    headers.Authorization = `Bearer ${(await readFile(tokenFile, 'utf8')).trim()}`;
+    await listTools();
+  }
+  console.log(`MCP route verified with ${tokenFile ? 'authenticated tool discovery' : 'HTTPS and OAuth discovery'}.`);
+}
 JS

@@ -71,6 +71,7 @@ jobs:
       - name: Deploy and verify the HTTPS endpoint
         env:
           MCP_STAGE: ${{ inputs.stage }}
+          MCP_AUTH_MODE: ${{ vars.MCP_AUTH_MODE }}
           MCP_OAUTH_ISSUER: ${{ vars.MCP_OAUTH_ISSUER }}
           MCP_OAUTH_JWKS_URL: ${{ vars.MCP_OAUTH_JWKS_URL }}
         run: deploy/cloud-foundry/push.sh "$MCP_STAGE" "$RUNNER_TEMP/mcp-artifact/stackit-landing-zone-mcp"

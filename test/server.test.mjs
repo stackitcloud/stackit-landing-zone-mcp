@@ -61,31 +61,42 @@ async function call(client, name, args) {
 	return response.structuredContent;
 }
 
-test("Streamable HTTP serves current and legacy MCP clients as JSON", {
-	timeout: 10000,
-}, async (t) => {
+async function startHttp(t, environment) {
+	const env = { ...process.env };
+	delete env.PORT;
+	delete env.LZ_MCP_HTTP_PATH;
+	delete env.LZ_MCP_OAUTH_ISSUER;
+	delete env.LZ_MCP_OAUTH_JWKS_URL;
 	const child = spawn(process.execPath, ["src/server.mjs"], {
 		env: {
-			...process.env,
+			...env,
 			LZ_ACCELERATOR_DIR: source,
 			LZ_ACCELERATOR_REF: ref,
 			LZ_MCP_HTTP_PORT: "0",
 			LZ_MCP_HTTP_HOST: "127.0.0.1",
-			LZ_MCP_HTTP_PATH: "/test/mcp",
+			...environment,
 		},
 		stdio: ["ignore", "ignore", "pipe"],
 	});
 	t.after(() => child.kill());
-	const port = await new Promise((resolvePort, reject) => {
+	return new Promise((resolvePort, reject) => {
 		child.once("error", reject);
 		child.once("exit", (code) =>
 			reject(new Error(`HTTP server exited with ${code}`)),
 		);
 		createInterface({ input: child.stderr }).on("line", (line) => {
-			const match = line.match(/^MCP HTTP listening on 127\.0\.0\.1:(\d+)$/);
+			const match = line.match(
+				/^MCP HTTP listening on (?:127\.0\.0\.1|0\.0\.0\.0):(\d+)$/,
+			);
 			if (match) resolvePort(match[1]);
 		});
 	});
+}
+
+test("Streamable HTTP serves current and legacy MCP clients as JSON", {
+	timeout: 10000,
+}, async (t) => {
+	const port = await startHttp(t, { LZ_MCP_HTTP_PATH: "/test/mcp" });
 	const url = new URL(`http://127.0.0.1:${port}/test/mcp`);
 	assert.equal((await fetch(new URL("/mcp", url))).status, 404);
 	assert.equal(
@@ -122,6 +133,35 @@ test("Streamable HTTP serves current and legacy MCP clients as JSON", {
 	assert.equal(response.status, 200);
 	assert.match(response.headers.get("content-type"), /^application\/json/);
 	assert.equal((await response.json()).result.protocolVersion, "2025-11-25");
+});
+
+test("Cloud Foundry mode serves tools with no issuer or credentials when auth is disabled", {
+	timeout: 10000,
+}, async (t) => {
+	const port = await startHttp(t, {
+		PORT: "0",
+		LZ_MCP_PUBLIC_ORIGIN: "https://127.0.0.1",
+		LZ_MCP_AUTH_MODE: "none",
+	});
+	const url = new URL(`http://127.0.0.1:${port}/mcp`);
+	assert.equal((await fetch(new URL("/healthz", url))).status, 200);
+	assert.equal(
+		(await fetch(new URL("/.well-known/oauth-protected-resource/mcp", url)))
+			.status,
+		404,
+	);
+	const client = new Client({ name: "hosted-noauth-tests", version: "0.0.1" });
+	t.after(() => client.close());
+	await client.connect(new StreamableHTTPClientTransport(url));
+	assert.ok(
+		(await client.listTools()).tools.some(
+			({ name }) => name === "export_platform_tfvars",
+		),
+	);
+	const result = await call(client, "find_platform_templates", {
+		centralNetwork: false,
+	});
+	assert.ok(result.matches.some(({ id }) => id === "standalone"));
 });
 
 function applicationFixture(prefixLength) {

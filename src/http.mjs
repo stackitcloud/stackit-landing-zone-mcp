@@ -33,10 +33,17 @@ export async function startHttp(createMcpServer) {
 		: null;
 	if (publicOrigin && publicOrigin.pathname !== "/")
 		throw new Error("LZ_MCP_PUBLIC_ORIGIN must be an origin.");
-	const resource = publicOrigin ? new URL(path, publicOrigin).href : null;
-	const authorization = resource
-		? configureAuthorization(publicOrigin, resource, path)
-		: null;
+	const authMode = process.env.LZ_MCP_AUTH_MODE ?? "oauth";
+	if (hosted && authMode !== "none" && authMode !== "oauth")
+		throw new Error("LZ_MCP_AUTH_MODE must be none or oauth.");
+	const authorization =
+		publicOrigin && authMode === "oauth"
+			? configureAuthorization(
+					publicOrigin,
+					new URL(path, publicOrigin).href,
+					path,
+				)
+			: null;
 
 	const modern = createMcpHandler(createMcpServer, {
 		legacy: "reject",
