@@ -1,0 +1,95 @@
+name: MCP Build and Release
+
+on:
+  push:
+    branches: [poc/configuration]
+  pull_request:
+    branches: [poc/configuration]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Build, deploy to Dev, or promote the same build from Dev to Prod
+        type: choice
+        options: [build, dev, dev-and-prod]
+        default: build
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-${{ github.event_name == 'workflow_dispatch' && inputs.target != 'build' && 'release' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      bundle_sha256: ${{ steps.bundle.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: accelerator
+        name: Read pinned Accelerator commit
+        run: |
+          revision=$(cat deploy/accelerator.lock)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: stackitcloud/stackit-landing-zone
+          ref: ${{ steps.accelerator.outputs.revision }}
+          path: .build/accelerator
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.23.0'
+      - name: Build runtime and verify Accelerator integration
+        run: |
+          npm install --global --ignore-scripts --no-audit npm@11.19.0
+          npm ci --ignore-scripts --no-audit
+          git -C .build/accelerator branch -f main HEAD
+          export LZ_MCP_NODE_LICENSE="$(dirname "$(readlink -f "$(command -v node)")")/../LICENSE"
+          node scripts/package.mjs .build/accelerator .build/stackit-landing-zone-mcp main
+          LZ_ACCELERATOR_DIR=.build/accelerator npm test
+      - name: Verify the packaged service without network access
+        run: |
+          sudo unshare --net -- runuser -u "$(id -un)" -- \
+            "$(command -v node)" scripts/check-package.mjs .build/stackit-landing-zone-mcp
+      - id: bundle
+        name: Archive and checksum the release artifacts
+        run: |
+          mkdir -p .build/artifacts
+          tar -C .build -czf .build/artifacts/stackit-landing-zone-mcp-linux-x64.tar.gz stackit-landing-zone-mcp
+          python3 scripts/archive-portable.py .build/stackit-landing-zone-mcp .build/artifacts/stackit-landing-zone-mcp-portable.zip
+          unzip -tq .build/artifacts/stackit-landing-zone-mcp-portable.zip
+          (
+            cd .build/artifacts
+            sha256sum stackit-landing-zone-mcp-linux-x64.tar.gz stackit-landing-zone-mcp-portable.zip > SHA256SUMS
+          )
+          printf 'sha256=%s\n' "$(sha256sum .build/artifacts/stackit-landing-zone-mcp-linux-x64.tar.gz | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mcp-release-${{ github.sha }}
+          path: .build/artifacts/*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  dev:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/poc/configuration' && (inputs.target == 'dev' || inputs.target == 'dev-and-prod')
+    needs: build
+    uses: ./.github/workflows/deploy-cloud-foundry.yml
+    with:
+      stage: dev
+      bundle_sha256: ${{ needs.build.outputs.bundle_sha256 }}
+
+  prod:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/poc/configuration' && inputs.target == 'dev-and-prod'
+    needs: [build, dev]
+    uses: ./.github/workflows/deploy-cloud-foundry.yml
+    with:
+      stage: prod
+      bundle_sha256: ${{ needs.build.outputs.bundle_sha256 }}

@@ -24,6 +24,8 @@ For a local Streamable HTTP test, set `LZ_MCP_HTTP_PORT=18767` and run the same 
 
 See the [local and Cloud Foundry instructions](deploy/cloud-foundry/README.md) for client setup and Dev/Prod access. The hosted service authenticates MCP calls through the configured OAuth resource server integration.
 
+GitHub Actions builds both offline packages without deployment credentials. The manual release workflow uses the same checksummed Linux package for Dev and, when selected, Prod after successful Dev verification. See the [GitHub Environment setup](deploy/cloud-foundry/README.md#github-actions) for scoped Cloud Foundry credentials.
+
 ## MCP tools
 
 | Tool | Purpose |
