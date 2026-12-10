@@ -35,4 +35,6 @@ The tests use the MCP SDK to launch the server and call the tools. They derive e
 
 The reference smoke run also replayed the unchanged `editor-audit-complete` and `corporate-ipv4-automatic-proposal` questions through a local AI client. The prompts supplied synthetic inputs for the selected Platform and the existing Application template. The Platform export retained the requested retention, ACL and Object Lock settings. The Application export changed `/26` to `null` and preserved the other resolved values.
 
+The [multi-chat Hub-and-Spoke acceptance scenario](test/scenarios/hub-and-spoke-multi-chat.de.json) specifies German user turns, expected checks, handoffs, and synthetic Platform and Application fixtures. It covers the target behavior and records current prototype gaps. The standard test command does not replay the natural-language conversation.
+
 The prototype covers configuration and export. Permanent hosting, catalog access for a specific STACKIT project, and the full Configurator Assistant and editor feature set remain outside this check. Application exports require a Platform contract and a Configurator-form template. The same source checkout supplies both compilers.

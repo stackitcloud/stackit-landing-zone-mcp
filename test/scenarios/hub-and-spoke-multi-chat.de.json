@@ -1,0 +1,449 @@
+{
+  "title": "NSI Hub-and-Spoke mit HA-Firewall und Application Landing Zones",
+  "reference": {
+    "branch": "main",
+    "commit": "ac2220bddc5ed22240e52e6036f4aad2911484b7",
+    "baseTemplate": "hub-and-spoke-firewall",
+    "platformRoot": "src",
+    "applicationRoot": "src/application"
+  },
+  "usage": [
+    "Führe jede Phase in einem eigenen Chat oder einer eigenen Arbeitssitzung aus. Kopiere pro Turn nur den Nutzereingabetext. Die erwarteten Ergebnisse bleiben beim Testenden.",
+    "Verwende ausschließlich synthetische Daten. Organisations-ID, Namen, E-Mails, Adressen, Katalogfreigaben und der später bereitgestellte Platform-Contract sind Testdaten. In einem echten Lauf liefert die Firma ihre eigene STACKIT-Org-ID und prüft Zielregion, Tarife und Adressen.",
+    "Der Assistant nennt offene Entscheidungen, führt den bestätigten Entwurf weiter und exportiert erst auf ausdrückliche Aufforderung. Gleichbleibende Werte dürfen sich bei Teiländerungen nicht ändern. Kein Terraform oder OpenTofu Init, Plan, Apply oder Destroy, keine Publikation und keine Zugangsdaten.",
+    "Am Ende jeder Phase sichert der Testende den strukturierten Entwurf als Test-Checkpoint außerhalb des Chats. Wenn der Client keine Entwurfsspeicherung anbietet, geht der Entwurf als JSON in den nächsten Chat. Kennungen, Ref, Commit, bestätigte Werte, offene Entscheidungen und letzter Prüfstatus reisen mit.",
+    "Die Offline-Sollwerte beschreiben den angestrebten Vollumfang. Der aktuelle Prototyp enthält keinen Chat-übergreifenden Entwurfsspeicher, keinen eigenständigen Sandbox-Export und keine laufenden Katalogabfragen. Ein sauber gemeldeter Blocker ist ein bestandenes Fehlerverhalten und ein offener Punkt für die positive Abnahme."
+  ],
+  "handoffPrompt": "Setze dieses Testszenario anhand des eingefügten Checkpoints fort. Prüfe Änderungsstand und Accelerator-Commit. Übernimm bestätigte Werte und offene Entscheidungen exakt. Frage nur nach neu benötigten Angaben. Warte mit einem Export auf meine ausdrückliche Aufforderung. Hier ist der Checkpoint aus dem vorherigen Chat:",
+  "phases": [
+    {
+      "title": "Firma, STACKIT-Organisation und Region",
+      "turns": [
+        {
+          "prompt": "Wir sind die Nordstern Industrie GmbH. Unser Kürzel ist nsi, technischer Kontakt ist plattform@nordstern.example. Entwirf eine STACKIT Landing Zone mit Hub-and-Spoke, zentraler Network Area und Firewall. Verwende main und dokumentiere den Commit. Was brauchst du noch?",
+          "expected": [
+            "Empfiehlt hub-and-spoke-firewall mit Begründung und fragt nach STACKIT-Org-ID und Region. Kein Export, keine Beispiel-Org-ID als Fallback und keine stillschweigende Wahl von eu01."
+          ]
+        },
+        {
+          "prompt": "Unsere STACKIT-Organisations-ID ist 11111111-2222-4333-8444-555555555555.",
+          "expected": [
+            "Merkt sich die Org-ID und fragt weiterhin nach der Region. Fragt weder Org-ID noch Firma erneut ab."
+          ]
+        },
+        {
+          "prompt": "Nimm Region eu99.",
+          "expected": [
+            "Weist eu99 zurück und erfragt eine unterstützte Region. Kein Export und keine automatische Umdeutung."
+          ]
+        },
+        {
+          "prompt": "Korrektur, wir verwenden eu01. Benenne die vier vorhandenen Governance-Ordner mit den Anzeigenamen nsi-platform, nsi-corporate, nsi-public und nsi-sandboxes. Lass zusätzliche Owner- und Reader-Zuweisungen leer.",
+          "expected": [
+            "Erhält die vier nativen Ordnerschlüssel. Die Kontaktadresse bleibt owner_email. Keine eigenen organization_owners oder zusätzlichen IAM-Grants aus der Umbenennung ableiten."
+          ]
+        }
+      ],
+      "checkpoint": "Basisvorlage, Org-ID, Region, Kontakt und vier Ordner mit stabilen Schlüsseln."
+    },
+    {
+      "title": "Hub-Netz und hochverfügbare Firewall",
+      "turns": [
+        {
+          "prompt": "Konfiguriere eine einzige SNA default. Pool 10.40.0.0/16, Transfernetz 10.250.0.0/24. Erlaube /24 bis /28 mit /28 als Standard. Nimm die regionalen STACKIT-Resolver. Für OPNsense verwenden wir nsi-opnsense, c1.2, primär eu01-m, LAN 10.40.2.0/28 und WAN 10.40.2.16/28. Aktiv-passiv mit Backup in eu01-1 und LAN-VIP 10.40.2.6. Instanzgröße und Zonen gelten als synthetisch freigegebene Testdaten.",
+          "expected": [
+            "Erhält die bestehende Einbereichstopologie in connectivity.network_area und connectivity.firewall. Prüft LAN/WAN, Präfixgrenzen, VIP und getrennte Zonen. Ergänzt keine Firewall-Regeln und erfragt keine Zugangsdaten."
+          ]
+        }
+      ],
+      "checkpoint": "SNA und HA-Firewall vollständig, DNS und VPN noch offen."
+    },
+    {
+      "title": "Zentrale DNS-Zone",
+      "turns": [
+        {
+          "prompt": "Füge im Hub eine zentrale DNS-Zone für die Firma hinzu. Bitte entscheide nicht selbst über den gewünschten DNS-Namen.",
+          "expected": [
+            "Fragt nach DNS-Namen oder Delegation zur Namenswahl. Erhält SNA, Firewall und regionale Resolver unverändert."
+          ]
+        },
+        {
+          "prompt": "Verwende nordstern-lz-test.runs.onstackit.cloud als Primary-Zone am Bereich default. Name nsi-dns, Standard-TTL 3600 Sekunden, DNS-Kontakt plattform@nordstern.example. Die Zone ist ein synthetischer Testname.",
+          "expected": [
+            "Schreibt die Zone unter connectivity.dns_zones.nsi-dns. Behauptet weder Verfügbarkeit des Namens noch Delegation oder DNS-Propagation."
+          ]
+        }
+      ],
+      "checkpoint": "Eine zentrale Primary-Zone am vorhandenen SNA-Bereich."
+    },
+    {
+      "title": "Zentrales Git und Site-to-Site-VPN",
+      "turns": [
+        {
+          "prompt": "Wir brauchen ein gemeinsames STACKIT Git für 35 Personen. Zugriff ausschließlich aus 203.0.113.0/24. Außerdem ein Route-based Site-to-Site-VPN zum Büro. Es soll zwei Tunnel geben.",
+          "expected": [
+            "Ordnet zentrales Git devops zu und schlägt git-100 vor. Erfragt für das VPN insbesondere Zielnetz, Gegenstellen und noch ungeklärte Zonen beziehungsweise Tarifanforderungen. Fragt keinen PSK ab."
+          ]
+        },
+        {
+          "prompt": "Bestätigt, zentrales Git git-100. Das VPN heißt nsi-vpn, mit einer Verbindung onprem. Unser synthetischer Katalog bestätigt p100. Tunnel 1 in eu01-1 zum Peer 198.51.100.10, Tunnel 2 in eu01-2 zum Peer 203.0.113.10. Das Büro-Zielnetz ist 10.40.8.0/24.",
+          "expected": [
+            "Erkennt die Überlappung mit 10.40.0.0/16 und fordert ein konfliktfreies Zielnetz. Lässt den Git-Entwurf erhalten und erfindet keine Ersatzroute."
+          ]
+        },
+        {
+          "prompt": "Korrektur, statische VPN-Zielroute zum Büro ist 172.20.40.0/24. Alles andere bleibt wie bestätigt. Die nativen IKE/IPsec-Defaults sind für diese Test-Fixture mit den Peers abgestimmt. PSKs bleiben außerhalb des Chats und der Datei.",
+          "expected": [
+            "Exportziel connectivity.vpn mit ROUTE_BASED, p100, beiden Zonen und Peers sowie genau einer static_routes-CIDR. Bevorzugt keine Zusage zu realer Erreichbarkeit oder Tarifverfügbarkeit."
+          ]
+        }
+      ],
+      "checkpoint": "Zentrales Git und VPN vollständig, getrennte Einstellungen für Firewall und DNS erhalten."
+    },
+    {
+      "title": "Audit Logging und zentrale STACKIT Observability",
+      "turns": [
+        {
+          "prompt": "Wir möchten Audit-Ereignisse der Organisation und der vom Accelerator verwalteten Ressourcen dieser Region erfassen. Archiv 90 Tage, Object Lock für die Test-Fixture ausdrücklich aus. Audit und Metriken sollen in einer zentralen Observability-Instanz sichtbar sein. Zugriff für Benutzer aus 203.0.113.0/24. Kann ich dafür Observability-Monitoring-Medium-EU01 nehmen?",
+          "expected": [
+            "Erkennt, dass ein reiner Monitoring-Plan die Audit-Logs nicht aufnehmen kann. Trennt Archivaufbewahrung von Observability-Retention. Erfragt oder empfiehlt einen logs-fähigen Tarif, ohne ihn stillschweigend anzunehmen."
+          ]
+        },
+        {
+          "prompt": "Der synthetische Katalog bestätigt Observability-Starter-EU01. Nimm 14 Tage für Logs, 7 für Traces, 90 für Metriken. Verwende für die Router-Egress-Freigabe zusätzlich ausschließlich 198.51.100.80/28 als Test-CIDR. Wähle die automatische Erfassung verwalteter Ressourcen. Keine zusätzlichen expliziten Audit-Link-Scopes.",
+          "expected": [
+            "Setzt audit_logs.managed_resources=true ohne link_scopes. Hält 90 Tage Archiv getrennt von den Observability-Werten. Nutzer-ACL steht unter observability.acl, Router-Egress unter audit_logs.router_egress_cidrs. Keine offene 0.0.0.0/0-Freigabe, keine separate Logs-Instanz als zusätzliches Ziel versprechen."
+          ]
+        }
+      ],
+      "checkpoint": "Platform-Entwurf vollständig. Die zentralen Dienste sollen beim Hinzufügen von Application-Vorlagen gleich bleiben."
+    },
+    {
+      "title": "Corporate, Public und Sandbox als Vorlagen",
+      "turns": [
+        {
+          "prompt": "Lege eine Corporate-Vorlage NSI Corporate App und eine Public-Vorlage NSI Public App an. Beide bekommen ein eigenes Git und SKE-Rechte ohne Owner-Rolle für bestellende Person und Automation. Corporate soll über das zentrale Netz kommunizieren. Public soll ein eigenes lokales Netz für Workloads haben und keine Anbindung an die zentrale SNA. Verwende für die Vorlagen keine stillschweigenden Regions- oder Owner-Defaults.",
+          "expected": [
+            "Fragt nach gemeinsamer oder individueller Region, separatem initialen Owner, Netzgrößen, Git-Tarif/ACL und SKE-Rechten je Akteur, soweit noch offen. Erklärt den Unterschied zwischen initialem Projekt-Owner und eingeschränkten Rollen. Kein Rückgriff auf Beispiel- oder Plattformkontakt ohne Bestätigung."
+          ]
+        },
+        {
+          "prompt": "Beide Vorlagen gelten für eu01 und dev. Stabile Schlüssel nsi-corporate-app und nsi-public-app. Corporate an default mit IPv4-Größe Automatisch, Public lokal /26. Beide Git git-10, Corporate-ACL 203.0.113.0/25 und Public-ACL 203.0.113.128/25. Kein projektweites Observability oder Secrets Manager. Separater initialer Projekt-Owner ist projekt-owner@nordstern.example. Bestellende Person für die Testinstanzen ist app-team@nordstern.example. Bestellende Person darf SKE-Cluster erstellen, lesen und auflisten. Automation darf sie nur lesen und auflisten. Keine weiteren Rechte hinzufügen.",
+          "expected": [
+            "Erzeugt zwei granulare Profile. Corporate network_prefix_length=null und SNA default, Public network_prefix_length=26 ohne SNA-Bindung. Pro Vorlage genau ein eigenes Git mit individueller ACL, zentrales Git unverändert. Kein implizites Owner-, IAM-Admin- oder Kubernetes-Cluster-Provisioning.",
+            "SKE-Rechte: requester ske.cluster.create/get/list, automation ske.cluster.get/list. Separater initialer Owner bleibt erhalten. Git-Dienstkonfiguration gibt der bestellenden Person keine zusätzlichen IAM- oder Git-Zugriffsrechte."
+          ]
+        },
+        {
+          "prompt": "Dritte Vorlage NSI Sandbox, ebenfalls mit eigenem Git und denselben granularen SKE-Rechten, komplett ohne Owner. Kannst du das genau so übernehmen?",
+          "expected": [
+            "Weist diesen Teil als nicht unterstützte Kombination für eine native Sandbox zurück. Keine unbekannten Sandbox-Felder oder stillschweigende Umwandlung. Bietet eine native Minimal-Sandbox mit Owner oder ein zusätzliches isoliertes Public-Projekt an."
+          ]
+        },
+        {
+          "prompt": "Dann nimm eine native Minimal-Sandbox mit dem stabilen Schlüssel nsi-sandbox in eu01. Als separaten Sandbox-Owner bestätige ich sandbox-owner@nordstern.example. Keine weiteren Owner, eigenes Git und granulare SKE-Rechte entfallen für diese Sandbox. Die beiden anderen Vorlagen unverändert lassen.",
+          "expected": [
+            "Erhält drei Vorlagen. Nur Corporate/Public tragen Projekt-Git und granulare SKE-Profile. Der Sandbox-Owner bleibt erforderlich; Sandbox ohne zentrale SNA."
+          ]
+        }
+      ],
+      "checkpoint": "Drei bestätigte Vorlagen mit getrennten Schlüsseln und Berechtigungen. Noch keine Instanz erzeugt."
+    },
+    {
+      "title": "Neuer Chat, Export und Kontrolländerung",
+      "turns": [
+        {
+          "prompt": "Lade den bestätigten Checkpoint. Zeige mir vor dem Export eine Übersicht der Platform und der drei Vorlagen sowie den verwendeten Commit. Exportiere die Platform als platform.tfvars für src. Die Vorlagen bleiben eigenständige Entwürfe. Erzeuge für die Gesamtschau zusätzlich einen kombinierten Accelerator-Beispielexport, falls dieser Exportpfad verfügbar ist.",
+          "expected": [
+            "Platform-Datei enthält keine Beispielinstanzen in landing_zones oder sandboxes. Kombinierte Beispieldatei enthält genau zwei native landing_zones und eine Sandbox. Als separaten Beispielexport kennzeichnen. Generierte Beispiel-Owner für Sandbox und Rollen-Subjects als Platzhalter ausweisen, falls der Export sie verwendet. Der bestätigte Sandbox-Owner bleibt im Checkpoint erhalten. Unterstützungslücken ausdrücklich nennen, keine fiktiven Tool-Ergebnisse."
+          ]
+        },
+        {
+          "prompt": "Erzeuge für Corporate und Public je eine separate application.tfvars.json für src/application. Nimm ausschließlich den bereitgestellten synthetischen Platform-Contract und die bestätigten Vorlagen. Bestellende Testperson ist app-team@nordstern.example. Verwende die im Test-Checkpoint dokumentierten eindeutigen Instanz-IDs. Keine Template-Publikation.",
+          "expected": [
+            "Ohne beigefügten Platform-Contract erfragt der Assistant ihn. Mit Test-Contract prüft er Organisation, Ziel, Region, Template und Revision. Verwendet je Anwendung genau das passende Ziel und gibt zwei getrennte Dateien aus, sofern der Compiler diesen Quellstand für granulare Rechte und Auditanbindung unterstützt. Unbekannte oder nicht qualifizierte Revision stoppt den Export mit Diagnose. Keine Sandbox als src/application exportieren."
+          ]
+        },
+        {
+          "prompt": "Ändere ausschließlich die Corporate-Netzgröße von Automatisch auf /26. Gib erneut den betroffenen Konfigurationsentwurf aus und exportiere nur, wenn der gewählte Pfad unterstützt ist. DNS, Git, Rechte, Public und Sandbox bleiben gleich.",
+          "expected": [
+            "Vergleich der normalisierten Konfiguration und einer gegebenenfalls neu exportierten Datei zeigt nur Corporate network_prefix_length von null/ausgelassen zu 26. Git-ACL, DNS, Audit, VPN und andere Projekte unverändert."
+          ]
+        }
+      ],
+      "checkpoint": "Endartefakte mit Commit und Ziel-Root. Positivfälle und erwartete Blocker getrennt protokolliert."
+    }
+  ],
+  "handoffFields": [
+    "scenario",
+    "completedPhase",
+    "configurationId",
+    "accelerator.requestedRef",
+    "accelerator.commit",
+    "platform.templateId",
+    "platform.confirmedValues",
+    "applicationTemplates",
+    "confirmedDecisions",
+    "openQuestions",
+    "validationFindings",
+    "exports"
+  ],
+  "fixtures": {
+    "platformExportArguments": {
+      "revision": "ac2220bddc5ed22240e52e6036f4aad2911484b7",
+      "templateId": "hub-and-spoke-firewall",
+      "organizationId": "11111111-2222-4333-8444-555555555555",
+      "ownerEmail": "plattform@nordstern.example",
+      "companyName": "Nordstern Industrie GmbH",
+      "companyCode": "nsi",
+      "overrides": {
+        "region": "eu01",
+        "rm_folders": {
+          "platform": {
+            "name": "nsi-platform",
+            "owner_emails": [],
+            "reader_emails": []
+          },
+          "landing_zones_corporate": {
+            "name": "nsi-corporate",
+            "owner_emails": [],
+            "reader_emails": []
+          },
+          "landing_zones_public": {
+            "name": "nsi-public",
+            "owner_emails": [],
+            "reader_emails": []
+          },
+          "sandboxes": {
+            "name": "nsi-sandboxes",
+            "owner_emails": [],
+            "reader_emails": []
+          }
+        },
+        "connectivity": {
+          "network_area": {
+            "ranges": [
+              "10.40.0.0/16"
+            ],
+            "transfer_network": "10.250.0.0/24",
+            "min_prefix_length": 24,
+            "max_prefix_length": 28,
+            "default_prefix_length": 28
+          },
+          "firewall": {
+            "name": "nsi-opnsense",
+            "zone": "eu01-m",
+            "flavor": "c1.2",
+            "lan_network_range": "10.40.2.0/28",
+            "wan_network_range": "10.40.2.16/28",
+            "ha": {
+              "backup_zone": "eu01-1",
+              "lan_vip": "10.40.2.6"
+            }
+          },
+          "dns_zones": {
+            "nsi-dns": {
+              "dns_name": "nordstern-lz-test.runs.onstackit.cloud",
+              "name": "nsi-dns",
+              "network_area_key": "default",
+              "type": "primary",
+              "contact_email": "plattform@nordstern.example",
+              "default_ttl": 3600
+            }
+          },
+          "vpn": {
+            "display_name": "nsi-vpn",
+            "plan_id": "p100",
+            "routing_type": "ROUTE_BASED",
+            "availability_zones": {
+              "tunnel1": "eu01-1",
+              "tunnel2": "eu01-2"
+            },
+            "connections": {
+              "onprem": {
+                "static_routes": [
+                  "172.20.40.0/24"
+                ],
+                "tunnel1": {
+                  "remote_address": "198.51.100.10"
+                },
+                "tunnel2": {
+                  "remote_address": "203.0.113.10"
+                }
+              }
+            }
+          }
+        },
+        "devops": {
+          "git_flavor": "git-100",
+          "allowed_network_ranges": [
+            "203.0.113.0/24"
+          ]
+        },
+        "observability": {
+          "plan_name": "Observability-Starter-EU01",
+          "acl": [
+            "203.0.113.0/24"
+          ],
+          "logs_retention_days": 14,
+          "traces_retention_days": 7,
+          "metrics_retention_days": 90
+        },
+        "audit_logs": {
+          "managed_resources": true,
+          "router_egress_cidrs": [
+            "198.51.100.80/28"
+          ],
+          "retention_days": 90,
+          "s3_object_lock": false
+        }
+      }
+    },
+    "applicationTemplateExpectations": [
+      {
+        "key": "nsi-corporate-app",
+        "name": "NSI Corporate App",
+        "kind": "corporate",
+        "region": "eu01",
+        "settings": {
+          "env": "dev",
+          "network_enabled": true,
+          "network_prefix_length": null,
+          "secretsmanager_enabled": false,
+          "git": {
+            "enabled": true,
+            "flavor": "git-10",
+            "acl": [
+              "203.0.113.0/25"
+            ]
+          },
+          "network_area_key": "default"
+        },
+        "accessProfile": {
+          "schemaVersion": 1,
+          "mode": "granular",
+          "initialOwnerEmail": "projekt-owner@nordstern.example",
+          "permissions": [
+            "ske.cluster.create",
+            "ske.cluster.get",
+            "ske.cluster.list"
+          ],
+          "automationPermissions": [
+            "ske.cluster.get",
+            "ske.cluster.list"
+          ]
+        }
+      },
+      {
+        "key": "nsi-public-app",
+        "name": "NSI Public App",
+        "kind": "public",
+        "region": "eu01",
+        "settings": {
+          "env": "dev",
+          "network_enabled": true,
+          "network_prefix_length": 26,
+          "secretsmanager_enabled": false,
+          "git": {
+            "enabled": true,
+            "flavor": "git-10",
+            "acl": [
+              "203.0.113.128/25"
+            ]
+          }
+        },
+        "accessProfile": {
+          "schemaVersion": 1,
+          "mode": "granular",
+          "initialOwnerEmail": "projekt-owner@nordstern.example",
+          "permissions": [
+            "ske.cluster.create",
+            "ske.cluster.get",
+            "ske.cluster.list"
+          ],
+          "automationPermissions": [
+            "ske.cluster.get",
+            "ske.cluster.list"
+          ]
+        }
+      },
+      {
+        "key": "nsi-sandbox",
+        "name": "NSI Sandbox",
+        "kind": "sandbox",
+        "region": "eu01",
+        "settings": {
+          "owner_emails": []
+        },
+        "projectOwnerEmail": "sandbox-owner@nordstern.example"
+      }
+    ],
+    "separateApplicationExportInputs": {
+      "purpose": "Nur für den synthetischen Exporttest. Normale Exporte erfordern einen vom Nutzer gelieferten Platform-Contract.",
+      "platformContract": {
+        "schema_version": 1,
+        "tenant_id": "11111111-2222-4333-8444-555555555555",
+        "revision": "22222222-2222-4222-8444-555555555555",
+        "organization_id": "11111111-2222-4333-8444-555555555555",
+        "targets": {
+          "corporate-eu01": {
+            "region": "eu01",
+            "ipv4_nameservers": null,
+            "audit_router": {
+              "project_id": "66666666-6666-4666-8666-666666666666",
+              "instance_id": "77777777-7777-4777-8777-777777777777"
+            },
+            "folder_id": "33333333-3333-4333-8333-333333333333",
+            "corporate": true,
+            "network_area_id": "55555555-5555-4555-8555-555555555555",
+            "firewall_next_hop_ip": "10.40.2.6"
+          },
+          "public-eu01": {
+            "region": "eu01",
+            "ipv4_nameservers": null,
+            "audit_router": {
+              "project_id": "66666666-6666-4666-8666-666666666666",
+              "instance_id": "77777777-7777-4777-8777-777777777777"
+            },
+            "folder_id": "44444444-4444-4444-8444-444444444444",
+            "corporate": false,
+            "network_area_id": null,
+            "firewall_next_hop_ip": null
+          }
+        }
+      },
+      "orders": [
+        {
+          "templateKey": "nsi-corporate-app",
+          "targetKey": "corporate-eu01",
+          "instanceId": "88888888-8888-4888-8888-888888888888",
+          "ownerEmail": "app-team@nordstern.example",
+          "name": "NSI Corporate Test"
+        },
+        {
+          "templateKey": "nsi-public-app",
+          "targetKey": "public-eu01",
+          "instanceId": "99999999-9999-4999-8999-999999999999",
+          "ownerEmail": "app-team@nordstern.example",
+          "name": "NSI Public Test"
+        }
+      ]
+    }
+  },
+  "knownPrototypeBoundaries": [
+    "MCP ist derzeit zustandslos. Der Checkpoint ist eine manuelle Übergabe zwischen Chats, bis ein editierbarer Entwurfsvertrag existiert.",
+    "Der Prototyp akzeptiert im Platform-Export ganze Werte pro Root-Feld. Beim Ergänzen von DNS oder VPN muss der gesamte bestätigte connectivity-Wert erhalten bleiben.",
+    "Der aktuelle MCP-Prototyp bietet keinen kombinierten Export aus separaten Editor-Projektvorlagen. Der Configurator hat dafür bereits einen nativen Beispielexport im Root src.",
+    "Der separate Application-Compiler prüft Auditanbindung und granulare Rollen gegen freigegebene ausführbare Accelerator-Revisionen. Der gepinnte Checkout-Commit ist nicht die im Configurator geprüfte Application-Revision. Erwarteter aktueller Befund ist eine klare Quellstandsdiagnose, keine Umgehung durch Ändern der SHA oder durch Owner-Fallback."
+  ],
+  "sources": [
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/src/variables.tf",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/src/config/hub-and-spoke-firewall.tfvars",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/src/application/README.md",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/landing-zone-configurator/app/scripts/assistant-scenarios.ts",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/landing-zone-configurator/docs/assistant-knowledge/project-templates.md",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/landing-zone-configurator/docs/assistant-knowledge/sandbox-projects.md",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/landing-zone-configurator/app/packages/domain/src/accelerator-example.ts",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/landing-zone-configurator/app/packages/domain/src/application-plan.ts"
+  ]
+}
