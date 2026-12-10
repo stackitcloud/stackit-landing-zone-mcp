@@ -8,10 +8,7 @@ const source = await loadSource(
 	process.env.LZ_ACCELERATOR_REF,
 );
 const { domain, ref, revision } = source;
-const server = new McpServer({
-	name: "stackit-landing-zone",
-	version: "0.0.1",
-});
+const tools = [];
 const valuesSchema = z.record(z.string(), z.json());
 const revisionSchema = z.string().regex(/^[a-f0-9]{40}$/);
 const requiredUuid = z
@@ -20,7 +17,7 @@ const requiredUuid = z
 const upstream = `https://github.com/stackitcloud/stackit-landing-zone/blob/${revision}`;
 
 function tool(name, description, inputSchema, handle) {
-	server.registerTool(
+	tools.push([
 		name,
 		{
 			description,
@@ -58,7 +55,7 @@ function tool(name, description, inputSchema, handle) {
 				};
 			}
 		},
-	);
+	]);
 }
 
 function checkRevision(selected) {
@@ -342,4 +339,18 @@ tool(
 	},
 );
 
-await server.connect(new StdioServerTransport());
+function createLandingZoneServer() {
+	const server = new McpServer({
+		name: "stackit-landing-zone",
+		version: "0.0.1",
+	});
+	for (const registration of tools) server.registerTool(...registration);
+	return server;
+}
+
+if (process.env.LZ_MCP_HTTP_PORT) {
+	const { startHttp } = await import("./http.mjs");
+	await startHttp(createLandingZoneServer);
+} else {
+	await createLandingZoneServer().connect(new StdioServerTransport());
+}

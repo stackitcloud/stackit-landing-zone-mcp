@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
 	mkdtemp,
 	mkdir,
@@ -10,9 +10,13 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { parse } from "@cdktf/hcl2json";
-import { Client } from "@modelcontextprotocol/client";
+import {
+	Client,
+	StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const source = resolve(
@@ -56,6 +60,69 @@ async function call(client, name, args) {
 	assert.ok(response.structuredContent, JSON.stringify(response));
 	return response.structuredContent;
 }
+
+test("Streamable HTTP serves current and legacy MCP clients as JSON", {
+	timeout: 10000,
+}, async (t) => {
+	const child = spawn(process.execPath, ["src/server.mjs"], {
+		env: {
+			...process.env,
+			LZ_ACCELERATOR_DIR: source,
+			LZ_ACCELERATOR_REF: ref,
+			LZ_MCP_HTTP_PORT: "0",
+			LZ_MCP_HTTP_HOST: "127.0.0.1",
+			LZ_MCP_HTTP_PATH: "/test/mcp",
+		},
+		stdio: ["ignore", "ignore", "pipe"],
+	});
+	t.after(() => child.kill());
+	const port = await new Promise((resolvePort, reject) => {
+		child.once("error", reject);
+		child.once("exit", (code) =>
+			reject(new Error(`HTTP server exited with ${code}`)),
+		);
+		createInterface({ input: child.stderr }).on("line", (line) => {
+			const match = line.match(/^MCP HTTP listening on 127\.0\.0\.1:(\d+)$/);
+			if (match) resolvePort(match[1]);
+		});
+	});
+	const url = new URL(`http://127.0.0.1:${port}/test/mcp`);
+	assert.equal((await fetch(new URL("/mcp", url))).status, 404);
+	assert.equal(
+		(await fetch(url, { headers: { Origin: "https://example.test" } })).status,
+		403,
+	);
+	const client = new Client({ name: "http-prototype-tests", version: "0.0.1" });
+	t.after(() => client.close());
+	await client.connect(new StreamableHTTPClientTransport(url));
+	const result = await call(client, "find_platform_templates", {
+		centralNetwork: false,
+	});
+	assert.deepEqual(
+		result.matches.map(({ id }) => id),
+		["standalone"],
+	);
+	const response = await fetch(url, {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			Accept: "application/json, text/event-stream",
+		},
+		body: JSON.stringify({
+			jsonrpc: "2.0",
+			id: 1,
+			method: "initialize",
+			params: {
+				protocolVersion: "2025-11-25",
+				capabilities: {},
+				clientInfo: { name: "legacy-test", version: "1.0" },
+			},
+		}),
+	});
+	assert.equal(response.status, 200);
+	assert.match(response.headers.get("content-type"), /^application\/json/);
+	assert.equal((await response.json()).result.protocolVersion, "2025-11-25");
+});
 
 function applicationFixture(prefixLength) {
 	const baseTarget = {

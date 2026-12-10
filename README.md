@@ -1,6 +1,6 @@
 # STACKIT Landing Zone MCP prototype
 
-This prototype uses the existing Landing Zone Configurator compiler packages to validate and export native variables through MCP. The local MCP process uses stdio. The export endpoints return file contents and source provenance in their MCP response.
+This prototype uses the existing Landing Zone Configurator compiler packages to validate and export native variables through MCP. It supports stdio and Streamable HTTP. The export endpoints return file contents and source provenance in their MCP response.
 
 ## Run the prototype
 
@@ -15,6 +15,8 @@ LZ_ACCELERATOR_DIR=../stackit-landing-zone npm test
 ```
 
 Configure a local MCP client to run `node /absolute/path/to/stackit-landing-zone-mcp/src/server.mjs`. Pass an absolute `LZ_ACCELERATOR_DIR` to the process. Use a trusted checkout and rebuild the upstream packages after switching refs. Set `LZ_ACCELERATOR_REF` to select another checked-out ref. The default is `main`. The process binds the selected ref to a commit on startup. It checks both native input files against the reference contracts. Changed contracts require requalification.
+
+For a local Streamable HTTP test, set `LZ_MCP_HTTP_PORT=18767` and run the same command. The listener defaults to `127.0.0.1`; its endpoint is `http://127.0.0.1:18767/mcp`. The stateless transport sends JSON responses for both supported client generations. `LZ_MCP_HTTP_PATH` lets a test operator specify a dedicated endpoint path ending in `/mcp`. A temporary HTTPS proxy can forward that path to the loopback listener with a loopback Host header. Treat any private test URL as a credential. Use synthetic inputs and add proper authentication before shared or production use.
 
 ## MCP tools
 
@@ -33,4 +35,4 @@ The tests use the MCP SDK to launch the server and call the tools. They derive e
 
 The reference smoke run also replayed the unchanged `editor-audit-complete` and `corporate-ipv4-automatic-proposal` questions through a local AI client. The prompts supplied synthetic inputs for the selected Platform and the existing Application template. The Platform export retained the requested retention, ACL and Object Lock settings. The Application export changed `/26` to `null` and preserved the other resolved values.
 
-The prototype covers local configuration and export. Hosted transport, catalog access for a specific STACKIT project, and the full Configurator Assistant and editor feature set remain outside this check. Application exports require a Platform contract and a Configurator-form template. The same source checkout supplies both compilers.
+The prototype covers configuration and export. Permanent hosting, catalog access for a specific STACKIT project, and the full Configurator Assistant and editor feature set remain outside this check. Application exports require a Platform contract and a Configurator-form template. The same source checkout supplies both compilers.
