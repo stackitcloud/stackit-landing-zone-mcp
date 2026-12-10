@@ -82,6 +82,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/poc/configuration' && (inputs.target == 'dev' || inputs.target == 'dev-and-prod')
     needs: build
     uses: ./.github/workflows/deploy-cloud-foundry.yml
+    secrets:
+      LZC_WORKLOAD_ACCESS_KEY: ${{ secrets.LZC_WORKLOAD_ACCESS_KEY }}
+      LZC_WORKLOAD_SECRET_KEY: ${{ secrets.LZC_WORKLOAD_SECRET_KEY }}
+      LZC_STATE_KEY_PLATFORM: ${{ secrets.LZC_STATE_KEY_PLATFORM }}
+      LZC_STATE_KEY_RUNTIME: ${{ secrets.LZC_STATE_KEY_RUNTIME }}
     with:
       stage: dev
       bundle_sha256: ${{ needs.build.outputs.bundle_sha256 }}
@@ -90,6 +95,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/poc/configuration' && inputs.target == 'dev-and-prod'
     needs: [build, dev]
     uses: ./.github/workflows/deploy-cloud-foundry.yml
+    secrets:
+      MCP_RELEASE_BINDINGS: ${{ secrets.MCP_RELEASE_BINDINGS }}
     with:
       stage: prod
       bundle_sha256: ${{ needs.build.outputs.bundle_sha256 }}

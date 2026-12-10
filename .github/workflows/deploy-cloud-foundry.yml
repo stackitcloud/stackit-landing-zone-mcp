@@ -2,6 +2,17 @@ name: MCP Cloud Foundry Deployment
 
 on:
   workflow_call:
+    secrets:
+      LZC_WORKLOAD_ACCESS_KEY:
+        required: false
+      LZC_WORKLOAD_SECRET_KEY:
+        required: false
+      LZC_STATE_KEY_PLATFORM:
+        required: false
+      LZC_STATE_KEY_RUNTIME:
+        required: false
+      MCP_RELEASE_BINDINGS:
+        required: false
     inputs:
       stage:
         type: string
