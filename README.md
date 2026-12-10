@@ -1,0 +1,36 @@
+# STACKIT Landing Zone MCP prototype
+
+This prototype uses the existing Landing Zone Configurator compiler packages to validate and export native variables through MCP. The local MCP process uses stdio. The export endpoints return file contents and source provenance in their MCP response.
+
+## Run the prototype
+
+Install Node.js 24.23.0 and npm 11.19.0. Clone the [Accelerator](https://github.com/stackitcloud/stackit-landing-zone) next to this repository. For the reference run, put its local `main` branch at `ac2220bddc5ed22240e52e6036f4aad2911484b7`.
+
+```sh
+npm --prefix ../stackit-landing-zone/landing-zone-configurator/app ci \
+  --ignore-scripts --workspace=@lzc/contracts --workspace=@lzc/domain --include-workspace-root
+npm --prefix ../stackit-landing-zone/landing-zone-configurator/app run build:packages
+npm ci --ignore-scripts
+LZ_ACCELERATOR_DIR=../stackit-landing-zone npm test
+```
+
+Configure a local MCP client to run `node /absolute/path/to/stackit-landing-zone-mcp/src/server.mjs`. Pass an absolute `LZ_ACCELERATOR_DIR` to the process. Use a trusted checkout and rebuild the upstream packages after switching refs. Set `LZ_ACCELERATOR_REF` to select another checked-out ref. The default is `main`. The process binds the selected ref to a commit on startup. It checks both native input files against the reference contracts. Changed contracts require requalification.
+
+## MCP tools
+
+| Tool | Purpose |
+| --- | --- |
+| `landing_zone_knowledge` | Reads selected Configurator knowledge topics at the bound commit and links official provider and region documentation. |
+| `find_platform_templates` | Filters available Platform presets by networking requirements and returns matching templates and evidence. |
+| `platform_input_schema` | Looks up the public input contract and template example values from the Accelerator inventory. |
+| `export_platform_tfvars` | Validates explicit top-level values and renders `platform.tfvars` for `src`. |
+| `application_targets` | Filters Public and Corporate targets from a supplied Platform contract. |
+| `export_application_tfvars` | Resolves a supplied Application template and Platform contract and renders `application.tfvars.json` for `src/application`. |
+
+## Verification scope
+
+The tests use the MCP SDK to launch the server and call the tools. They derive expected values from the existing Configurator questions `editor-audit-complete`, `corporate-ipv4-explicit-proposal`, and `corporate-ipv4-automatic-proposal`, parse the Platform export as HCL, and compare the Application exports as JSON. They also check wrong targets, unknown fields, revision mismatches, and an incompatible native input contract. These scripted tests cover configuration and export. Natural-language tool selection needs a separate model run.
+
+The reference smoke run also replayed the unchanged `editor-audit-complete` and `corporate-ipv4-automatic-proposal` questions through a local AI client. The prompts supplied synthetic inputs for the selected Platform and the existing Application template. The Platform export retained the requested retention, ACL and Object Lock settings. The Application export changed `/26` to `null` and preserved the other resolved values.
+
+The prototype covers local configuration and export. Hosted transport, catalog access for a specific STACKIT project, and the full Configurator Assistant and editor feature set remain outside this check. Application exports require a Platform contract and a Configurator-form template. The same source checkout supplies both compilers.

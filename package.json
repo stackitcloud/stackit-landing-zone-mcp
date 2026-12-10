@@ -1,0 +1,21 @@
+{
+	"name": "stackit-landing-zone-mcp",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=24.23.0 <25"
+	},
+	"scripts": {
+		"start": "node src/server.mjs",
+		"test": "node --test"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/server": "2.5.0",
+		"zod": "4.6.7"
+	},
+	"devDependencies": {
+		"@cdktf/hcl2json": "0.21.0",
+		"@modelcontextprotocol/client": "2.5.0"
+	}
+}

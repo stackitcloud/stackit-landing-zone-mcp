@@ -1,0 +1,301 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+	mkdtemp,
+	mkdir,
+	readFile,
+	rm,
+	symlink,
+	writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { test } from "node:test";
+import { parse } from "@cdktf/hcl2json";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+
+const source = resolve(
+	process.env.LZ_ACCELERATOR_DIR ?? "../stackit-landing-zone",
+);
+const ref = process.env.LZ_ACCELERATOR_REF ?? "main";
+const revision = execFileSync("git", ["rev-parse", "HEAD"], {
+	cwd: source,
+	encoding: "utf8",
+}).trim();
+const organizationId = "00000000-0000-4000-8000-000000000001";
+const instanceId = "00000000-0000-4000-8000-000000000002";
+const areaId = "00000000-0000-4000-8000-000000000003";
+const scenarioFile =
+	"landing-zone-configurator/app/scripts/assistant-scenarios.ts";
+
+async function connect(t, directory = source, selectedRef = ref) {
+	const client = new Client({
+		name: "landing-zone-prototype-tests",
+		version: "0.0.1",
+	});
+	t.after(() => client.close());
+	const transport = new StdioClientTransport({
+		command: process.execPath,
+		args: ["src/server.mjs"],
+		env: { LZ_ACCELERATOR_DIR: directory, LZ_ACCELERATOR_REF: selectedRef },
+		stderr: "pipe",
+	});
+	const messages = [];
+	transport.stderr.on("data", (data) => messages.push(data.toString()));
+	await client.connect(transport).catch((error) => {
+		throw new Error(messages.join("").trim() || error.message, {
+			cause: error,
+		});
+	});
+	return client;
+}
+
+async function call(client, name, args) {
+	const response = await client.callTool({ name, arguments: args });
+	assert.ok(response.structuredContent, JSON.stringify(response));
+	return response.structuredContent;
+}
+
+function applicationFixture(prefixLength) {
+	const baseTarget = {
+		folder_id: organizationId,
+		region: "eu01",
+		firewall_next_hop_ip: null,
+	};
+	return {
+		revision,
+		platformContract: {
+			schema_version: 1,
+			tenant_id: organizationId,
+			revision: organizationId,
+			organization_id: organizationId,
+			targets: {
+				corporate: {
+					...baseTarget,
+					corporate: true,
+					network_area_id: areaId,
+					ipv4_nameservers: ["192.0.2.53"],
+				},
+				public: {
+					...baseTarget,
+					corporate: false,
+					network_area_id: null,
+					ipv4_nameservers: null,
+				},
+			},
+		},
+		template: {
+			schema_version: 2,
+			id: "central",
+			status: "published",
+			version: 1,
+			env: "dev",
+			platform_revision: organizationId,
+			tenant_id: organizationId,
+			accelerator_revision: revision,
+			target_keys: ["corporate"],
+			apply_policy: "approval-required",
+			network_enabled: true,
+			network_prefix_length: prefixLength,
+			parameter_policy: { schema_version: 1, fields: {} },
+			services: {
+				secretsmanager_enabled: true,
+				observability: {
+					enabled: false,
+					plan_name: "Observability-Starter-EU01",
+					acl: [],
+				},
+			},
+		},
+		instanceId,
+		ownerEmail: "owner@example.com",
+		name: "Central",
+		targetKey: "corporate",
+	};
+}
+
+test("MCP discovery, reviewed knowledge and template selection", async (t) => {
+	const client = await connect(t);
+	const { tools } = await client.listTools();
+	assert.deepEqual(tools.map(({ name }) => name).sort(), [
+		"application_targets",
+		"export_application_tfvars",
+		"export_platform_tfvars",
+		"find_platform_templates",
+		"landing_zone_knowledge",
+		"platform_input_schema",
+	]);
+	const docs = await call(client, "landing_zone_knowledge", {
+		topic: "audit-logs",
+		language: "de",
+	});
+	assert.match(docs.documentation[0].url, new RegExp(revision));
+	assert.match(docs.documentation[0].text, /telemetry/i);
+	const options = await call(client, "find_platform_templates", {
+		centralNetwork: true,
+		firewall: true,
+		multipleAreas: false,
+		multipleRegions: false,
+	});
+	assert.deepEqual(
+		options.matches.map(({ id }) => id),
+		["hub-and-spoke-firewall"],
+	);
+});
+
+test("Configurator scenario editor-audit-complete: canonical Platform HCL export", async (t) => {
+	const client = await connect(t);
+	const scenarios = await readFile(join(source, scenarioFile), "utf8");
+	assert.match(scenarios, /id: "editor-audit-complete"/);
+	const input = {
+		templateId: "standalone",
+		revision,
+		organizationId,
+		ownerEmail: "owner@example.test",
+		companyName: "Example GmbH",
+		companyCode: "exg",
+		overrides: {
+			audit_logs: {
+				retention_days: 90,
+				acl: ["203.0.113.0/24"],
+				s3_object_lock: false,
+			},
+		},
+	};
+	const result = await call(client, "export_platform_tfvars", input);
+	assert.equal(result.ok, true, JSON.stringify(result));
+	assert.equal(result.filename, "platform.tfvars");
+	assert.equal(result.entrypoint, "src");
+	const variables = await parse(result.filename, result.content);
+	assert.equal(variables.organization_id, organizationId);
+	assert.deepEqual(variables.audit_logs, input.overrides.audit_logs);
+	assert.deepEqual(variables.landing_zones, {});
+	assert.deepEqual(variables.sandboxes, []);
+	const domain = await import(
+		join(source, "landing-zone-configurator/app/packages/domain/dist/index.js")
+	);
+	const base = domain.catalogue.templates.find(
+		({ id }) => id === input.templateId,
+	);
+	const editor = domain.createEditorConfiguration(
+		input.templateId,
+		organizationId,
+	);
+	const draft = domain.commonConfigurationFromValues(
+		base,
+		organizationId,
+		input.templateId,
+		{
+			...domain.compileCommonConfiguration(editor),
+			...input.overrides,
+			organization_id: organizationId,
+			owner_email: input.ownerEmail,
+			company_name: input.companyName,
+			company_code: input.companyCode,
+		},
+	);
+	assert.equal(result.content, domain.exportCommonTfvars(draft));
+	const invalid = await call(client, "export_platform_tfvars", {
+		...input,
+		overrides: { unknown_field: true },
+	});
+	assert.deepEqual(invalid.issues, [
+		{ path: "unknown_field", code: "unknown-input" },
+	]);
+	assert.equal(invalid.content, undefined);
+	const stale = await call(client, "export_platform_tfvars", {
+		...input,
+		revision: "0".repeat(40),
+	});
+	assert.equal(stale.ok, false);
+});
+
+test("Configurator scenarios corporate-ipv4-explicit-proposal and corporate-ipv4-automatic-proposal", async (t) => {
+	const client = await connect(t);
+	const scenarios = await readFile(join(source, scenarioFile), "utf8");
+	assert.match(scenarios, /id: "corporate-ipv4-explicit-proposal"/);
+	assert.match(scenarios, /id: "corporate-ipv4-automatic-proposal"/);
+	const input = applicationFixture(26);
+	const targets = await call(client, "application_targets", {
+		platformContract: input.platformContract,
+		kind: "corporate",
+	});
+	assert.deepEqual(targets.matches, [
+		{ key: "corporate", kind: "corporate", region: "eu01" },
+	]);
+	const explicit = await call(client, "export_application_tfvars", input);
+	assert.equal(explicit.ok, true, JSON.stringify(explicit));
+	assert.equal(explicit.entrypoint, "src/application");
+	assert.equal(explicit.filename, "application.tfvars.json");
+	const variables = JSON.parse(explicit.content);
+	assert.equal(variables.application.network_prefix_length, 26);
+	assert.equal(variables.application.configurator_execution, undefined);
+	assert.deepEqual(variables.platform_contract.targets, {
+		corporate: input.platformContract.targets.corporate,
+	});
+	const automatic = await call(
+		client,
+		"export_application_tfvars",
+		applicationFixture(null),
+	);
+	assert.equal(automatic.ok, true, JSON.stringify(automatic));
+	variables.application.network_prefix_length = null;
+	assert.deepEqual(JSON.parse(automatic.content), variables);
+	const invalid = await call(client, "export_application_tfvars", {
+		...input,
+		targetKey: "public",
+	});
+	assert.equal(invalid.ok, false);
+	assert.equal(invalid.content, undefined);
+});
+
+test("loads an alternate Git ref and stops on a changed native input contract", async (t) => {
+	const directory = await mkdtemp(join(tmpdir(), "lz-mcp-ref-"));
+	t.after(() => rm(directory, { recursive: true, force: true }));
+	const git = (...args) =>
+		execFileSync(
+			"git",
+			[
+				"-c",
+				"user.name=Local test",
+				"-c",
+				"user.email=test@example.com",
+				...args,
+			],
+			{ cwd: directory, encoding: "utf8" },
+		).trim();
+	git("init", "-q", "-b", "main");
+	const files = ["src/variables.tf", "src/application/variables.tf"];
+	for (const relativePath of files) {
+		const path = join(directory, relativePath);
+		await mkdir(dirname(path), { recursive: true });
+		await writeFile(path, await readFile(join(source, relativePath)));
+	}
+	git("add", "src");
+	git("commit", "-qm", "Native input contracts");
+	const main = git("rev-parse", "HEAD");
+	git("switch", "-qc", "feature/prototype");
+	git("commit", "-q", "--allow-empty", "-m", "Alternative source revision");
+	const alternate = git("rev-parse", "HEAD");
+	const dist = "landing-zone-configurator/app/packages/domain/dist";
+	await mkdir(join(directory, dirname(dist)), { recursive: true });
+	await symlink(join(source, dist), join(directory, dist), "dir");
+	const client = await connect(t, directory, "feature/prototype");
+	const matches = await call(client, "find_platform_templates", {
+		centralNetwork: false,
+	});
+	assert.notEqual(matches.revision, main);
+	assert.equal(matches.revision, alternate);
+	assert.equal(matches.ref, "feature/prototype");
+	const inputFile = join(directory, files[1]);
+	await writeFile(
+		inputFile,
+		`${await readFile(inputFile, "utf8")}\nvariable "changed_contract" { type = string }\n`,
+	);
+	git("commit", "-qam", "Change the Application contract");
+	await assert.rejects(
+		connect(t, directory, "feature/prototype"),
+		/Unqualified Accelerator input contract/,
+	);
+});
