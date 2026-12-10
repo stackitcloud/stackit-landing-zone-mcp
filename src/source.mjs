@@ -10,6 +10,82 @@ const nativeInputs = {
 	"src/application/variables.tf": "142fcd982517f7ae3a71a895bfdf6b0f8bb099f6",
 };
 
+const docs = [
+	"audit-logs",
+	"dns-zones",
+	"devops-git",
+	"firewall-infrastructure",
+	"governance-folders",
+	"identity-foundations",
+	"project-templates",
+	"sandbox-projects",
+	"sna",
+	"observability",
+	"vpn",
+];
+const directoryPath = "landing-zone-configurator/docs/assistant-knowledge";
+
+export const sourceFiles = [
+	...Object.keys(nativeInputs),
+	"README.md",
+	"README.de.md",
+	"LICENSE",
+	...docs.flatMap((topic) =>
+		[".md", ".de.md"].map((suffix) => `${directoryPath}/${topic}${suffix}`),
+	),
+];
+
+async function validateNativeInputs(root) {
+	for (const [path, expected] of Object.entries(nativeInputs)) {
+		const bytes = await readFile(join(root, path));
+		const actual = createHash("sha1")
+			.update(`blob ${bytes.length}\0`)
+			.update(bytes)
+			.digest("hex");
+		if (actual !== expected)
+			throw new Error(`Unqualified Accelerator input contract: ${path}`);
+	}
+}
+
+export async function loadSourceBundle(directory) {
+	const root = resolve(directory);
+	const { ref, revision } = JSON.parse(
+		await readFile(join(root, "source.json"), "utf8"),
+	);
+	if (
+		typeof ref !== "string" ||
+		!ref ||
+		typeof revision !== "string" ||
+		!/^[a-f0-9]{40}$/.test(revision)
+	) {
+		throw new Error("Invalid Accelerator bundle provenance.");
+	}
+	await validateNativeInputs(root);
+	const contents = new Map(
+		await Promise.all(
+			sourceFiles.map(async (path) => [
+				path,
+				await readFile(join(root, path), "utf8"),
+			]),
+		),
+	);
+	const domain = await import(
+		pathToFileURL(join(root, "app/packages/domain/dist/index.js")).href
+	);
+	return {
+		domain,
+		ref,
+		revision,
+		docs,
+		directoryPath,
+		readTracked(path) {
+			if (!contents.has(path))
+				throw new Error("Unknown Accelerator documentation path.");
+			return contents.get(path);
+		},
+	};
+}
+
 export async function loadSource(directory, ref = "main") {
 	if (!directory)
 		throw new Error("Set LZ_ACCELERATOR_DIR to a built Accelerator checkout.");
@@ -41,28 +117,11 @@ export async function loadSource(directory, ref = "main") {
 			"Commit tracked Accelerator changes before qualifying this source.",
 		);
 	}
-	for (const [path, expected] of Object.entries(nativeInputs)) {
-		const bytes = await readFile(join(root, path));
-		const actual = createHash("sha1")
-			.update(`blob ${bytes.length}\0`)
-			.update(bytes)
-			.digest("hex");
-		if (actual !== expected)
-			throw new Error(`Unqualified Accelerator input contract: ${path}`);
-	}
+	await validateNativeInputs(root);
 	const app = join(root, "landing-zone-configurator/app");
 	const domain = await import(
 		pathToFileURL(join(app, "packages/domain/dist/index.js")).href
 	);
-	const docs = [
-		"audit-logs",
-		"dns-zones",
-		"devops-git",
-		"project-templates",
-		"sna",
-		"observability",
-	];
-	const directoryPath = "landing-zone-configurator/docs/assistant-knowledge";
 	const readTracked = (path) =>
 		execFileSync("git", ["show", `${revision}:${path}`], {
 			cwd: root,

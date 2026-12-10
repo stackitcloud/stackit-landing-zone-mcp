@@ -1,0 +1,18 @@
+---
+applications:
+  - name: stackit-landing-zone-mcp
+    stack: cflinuxfs4
+    buildpacks: [binary_buildpack]
+    command: ./runtime/node src/server.mjs
+    instances: ((INSTANCES))
+    memory: 256M
+    disk_quota: 512M
+    health-check-type: http
+    health-check-http-endpoint: /healthz
+    routes:
+      - route: ((MCP_DOMAIN))
+    env:
+      NODE_ENV: production
+      LZ_MCP_PUBLIC_ORIGIN: https://((MCP_DOMAIN))
+      LZ_MCP_OAUTH_ISSUER: ((MCP_OAUTH_ISSUER))
+      LZ_MCP_OAUTH_JWKS_URL: ((MCP_OAUTH_JWKS_URL))

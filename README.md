@@ -18,6 +18,12 @@ Configure a local MCP client to run `node /absolute/path/to/stackit-landing-zone
 
 For a local Streamable HTTP test, set `LZ_MCP_HTTP_PORT=18767` and run the same command. The listener defaults to `127.0.0.1`; its endpoint is `http://127.0.0.1:18767/mcp`. The stateless transport sends JSON responses for both supported client generations. `LZ_MCP_HTTP_PATH` lets a test operator specify a dedicated endpoint path ending in `/mcp`. A temporary HTTPS proxy can forward that path to the loopback listener with a loopback Host header. Treat any private test URL as a credential. Use synthetic inputs and add proper authentication before shared or production use.
 
+## Packaged runs and Cloud Foundry
+
+`node scripts/package.mjs /path/to/clean/accelerator /new/output/directory [ref]` prepares an offline runtime. Build with Node.js 24.23.0 and npm 11.19.0. Set `LZ_MCP_NODE_LICENSE` to the license file matching the Node binary to include a redistributable runtime for the build platform. The selected checkout must be on the requested ref. The bundle records the exact source commit.
+
+See the [local and Cloud Foundry instructions](deploy/cloud-foundry/README.md) for client setup and Dev/Prod access. The hosted service authenticates MCP calls through the configured OAuth resource server integration.
+
 ## MCP tools
 
 | Tool | Purpose |

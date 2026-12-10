@@ -1,12 +1,17 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
-import { loadSource } from "./source.mjs";
+import { fileURLToPath } from "node:url";
+import { loadSource, loadSourceBundle } from "./source.mjs";
 
-const source = await loadSource(
-	process.env.LZ_ACCELERATOR_DIR,
-	process.env.LZ_ACCELERATOR_REF,
-);
+const source = process.env.LZ_ACCELERATOR_DIR
+	? await loadSource(
+			process.env.LZ_ACCELERATOR_DIR,
+			process.env.LZ_ACCELERATOR_REF,
+		)
+	: await loadSourceBundle(
+			fileURLToPath(new URL("../accelerator", import.meta.url)),
+		);
 const { domain, ref, revision } = source;
 const tools = [];
 const valuesSchema = z.record(z.string(), z.json());
@@ -348,7 +353,7 @@ function createLandingZoneServer() {
 	return server;
 }
 
-if (process.env.LZ_MCP_HTTP_PORT) {
+if (process.env.LZ_MCP_HTTP_PORT || process.env.PORT) {
 	const { startHttp } = await import("./http.mjs");
 	await startHttp(createLandingZoneServer);
 } else {
