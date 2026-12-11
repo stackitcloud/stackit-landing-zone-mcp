@@ -24,9 +24,13 @@ if (!/^[0-9a-f]{40}$/.test(revision))
 
 const source = await readdir(join(root, "src"), { recursive: true, withFileTypes: true });
 const inputs = [
+	"LICENSE",
+	"deploy/cloud-foundry/README.md",
 	"package.json",
 	"package-lock.json",
+	"scripts/package-notices.mjs",
 	"scripts/package.mjs",
+	"scripts/start-local.sh",
 	...source.filter((entry) => entry.isFile()).map((entry) =>
 		relative(root, join(entry.parentPath, entry.name)),
 	),

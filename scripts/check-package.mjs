@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
@@ -9,6 +9,16 @@ if (!directory)
 	throw new Error("Usage: node scripts/check-package.mjs DIR [NODE]");
 const root = resolve(directory);
 const command = runtime ? resolve(runtime) : join(root, "runtime/node");
+const license = await readFile(join(root, "LICENSE"), "utf8");
+assert.match(license, /Apache License\s+Version 2\.0/);
+const notices = await readFile(join(root, "THIRD_PARTY_NOTICES.md"), "utf8");
+assert.match(notices, /accelerator\/LICENSE/);
+assert.match(notices, /MCP dependencies/);
+assert.match(notices, /Accelerator compiler dependencies/);
+for (const [, path] of notices.matchAll(/\]\(<([^>]+)>\)/g)) {
+	await access(join(root, path));
+}
+if (!runtime) await access(join(root, "runtime/LICENSE"));
 const source = JSON.parse(
 	await readFile(join(root, "accelerator/source.json"), "utf8"),
 );

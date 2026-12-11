@@ -3,6 +3,7 @@ import { cp, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadSource, loadSourceBundle, sourceFiles } from "../src/source.mjs";
+import { isLicenseNotice, writeThirdPartyNotices } from "./package-notices.mjs";
 
 const [checkout, destination, ref = "main"] = process.argv.slice(2);
 if (!checkout || !destination)
@@ -73,7 +74,17 @@ for (const file of ["package.json", "package-lock.json"]) {
 	await cp(join(app, file), join(bundledApp, file));
 	await cp(join(repository, file), join(target, file));
 }
-for (const path of sourceFiles) {
+const acceleratorNotices = new Set(["LICENSE"]);
+for (const directory of ["", appPath, `${appPath}/packages/contracts`, `${appPath}/packages/domain`]) {
+	const tree = directory ? `${revision}:${directory}` : revision;
+	const entries = git(["ls-tree", "--format=%(objecttype) %(path)", tree], "utf8");
+	for (const entry of entries.split("\n")) {
+		const name = entry.slice("blob ".length);
+		if (entry.startsWith("blob ") && isLicenseNotice(name))
+			acceleratorNotices.add(directory ? `${directory}/${name}` : name);
+	}
+}
+for (const path of new Set([...sourceFiles, ...acceleratorNotices])) {
 	const output = join(target, "accelerator", path);
 	await mkdir(dirname(output), { recursive: true });
 	await writeFile(output, git(["show", `${revision}:${path}`]));
@@ -83,6 +94,7 @@ await writeFile(
 	`${JSON.stringify({ ref, revision })}\n`,
 );
 await cp(join(repository, "src"), join(target, "src"), { recursive: true });
+await cp(join(repository, "LICENSE"), join(target, "LICENSE"));
 await cp(
 	join(repository, "scripts/start-local.sh"),
 	join(target, "start-local.sh"),
@@ -106,5 +118,6 @@ if (nodeLicense) {
 	await cp(process.execPath, join(target, "runtime/node"));
 	await cp(nodeLicense, join(target, "runtime/LICENSE"));
 }
+await writeThirdPartyNotices(target, bundledApp, revision, [...acceleratorNotices]);
 await loadSourceBundle(join(target, "accelerator"));
 console.error(`Built MCP package using Accelerator ${ref} at ${revision}.`);

@@ -61,3 +61,7 @@ The reference smoke run also replayed the unchanged `editor-audit-complete` and 
 The [multi-chat Hub-and-Spoke acceptance scenario](test/scenarios/hub-and-spoke-multi-chat.de.json) specifies German user turns, expected checks, handoffs, and synthetic Platform and Application fixtures. It covers the target behavior and records current prototype gaps. The standard test command does not replay the natural-language conversation.
 
 The prototype covers configuration and export. Permanent hosting, catalog access for a specific STACKIT project, and the full Configurator Assistant and editor feature set remain outside this check. Application exports require a Platform contract and a Configurator-form template. The same source checkout supplies both compilers.
+
+## License
+
+The MCP is licensed under the [Apache License 2.0](LICENSE). Offline packages include a `THIRD_PARTY_NOTICES.md` inventory with links to the bundled license texts and notices.

@@ -4,6 +4,8 @@
 
 Extract the package and configure your MCP client to launch the absolute path to `start-local.sh` with stdio. The Linux x64 package includes Node.js 26. The portable package uses your locally installed Node.js 26.x starting at 26.15.0 or 24.x starting at 24.23.0. On Windows, run `node /absolute/path/to/package/src/server.mjs`. The package already contains the compiler, source snapshot and npm dependencies. Launch and export work offline. To keep prompts and configuration local as well, use a client with a locally running model.
 
+The package root contains `LICENSE` for the MCP and `THIRD_PARTY_NOTICES.md` for the accompanying license texts and notices.
+
 ### Gemini for macOS
 
 In Gemini for macOS, select **Local MCP** when adding a custom connected app. Enter `STACKIT Landing Zone` as the name and `Select and configure STACKIT Landing Zones and export Terraform tfvars.` as the description. The command field takes the absolute path to the Node executable and the absolute path to `src/server.mjs` in the extracted portable package. Run `node -p 'process.execPath'` in Terminal to find the Node path. For example:
