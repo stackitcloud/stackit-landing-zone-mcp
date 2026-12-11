@@ -2,6 +2,16 @@
 
 This prototype uses the existing Landing Zone Configurator compiler packages to validate and export native variables through MCP. It supports stdio and Streamable HTTP. The export endpoints return file contents and source provenance in their MCP response.
 
+## Gemini for macOS
+
+With Git and Node.js 26.15.0 LTS (including npm) installed, clone this repository. Open **Local MCP** in Gemini for macOS and enter `STACKIT Landing Zone` as the name and `Select and configure STACKIT Landing Zones and export Terraform tfvars.` as the description. Use the launcher’s absolute path as the command:
+
+```text
+/Users/yourname/projects/stackit-landing-zone-mcp/start-mcp.sh
+```
+
+The first launch fetches the pinned Accelerator commit and prepares the compiler and dependencies. Later launches reuse the prepared files under `.build/local-mcp` and work offline. To prepare them before Gemini connects, run `/Users/yourname/projects/stackit-landing-zone-mcp/start-mcp.sh --prepare` once from Terminal. This also records the absolute Node executable for desktop sessions that use a different `PATH`.
+
 ## Run the prototype
 
 Use Node.js 26.15.0 LTS with its bundled npm 11.21.3. Node.js 24 from 24.23.0 is also supported. Clone the [Accelerator](https://github.com/stackitcloud/stackit-landing-zone) next to this repository. For the reference run, put its local `main` branch at `ac2220bddc5ed22240e52e6036f4aad2911484b7`.
