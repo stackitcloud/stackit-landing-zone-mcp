@@ -2,7 +2,7 @@
 
 ## Local and offline
 
-Extract the package and configure your MCP client to launch the absolute path to `start-local.sh` with stdio. The Linux x64 package includes Node.js. The portable package uses your locally installed Node.js 24 and runs with `node /absolute/path/to/package/src/server.mjs` on Windows. The package already contains the compiler, source snapshot and npm dependencies. Launch and export work offline. To keep prompts and configuration local as well, use a client with a locally running model.
+Extract the package and configure your MCP client to launch the absolute path to `start-local.sh` with stdio. The Linux x64 package includes Node.js 26. The portable package uses your locally installed Node.js 26.x starting at 26.15.0 or 24.x starting at 24.23.0. On Windows, run `node /absolute/path/to/package/src/server.mjs`. The package already contains the compiler, source snapshot and npm dependencies. Launch and export work offline. To keep prompts and configuration local as well, use a client with a locally running model.
 
 For clients that connect over HTTP, run `LZ_MCP_HTTP_PORT=18767 ./start-local.sh` and point the client at `http://127.0.0.1:18767/mcp`. The local service defaults to loopback. `accelerator/source.json` records the snapshot commit. For a different branch, build a new package from a clean checkout at that ref.
 

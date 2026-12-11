@@ -4,15 +4,18 @@ This prototype uses the existing Landing Zone Configurator compiler packages to 
 
 ## Run the prototype
 
-Install Node.js 24.23.0 and npm 11.19.0. Clone the [Accelerator](https://github.com/stackitcloud/stackit-landing-zone) next to this repository. For the reference run, put its local `main` branch at `ac2220bddc5ed22240e52e6036f4aad2911484b7`.
+Use Node.js 26.15.0 LTS with its bundled npm 11.21.3. Node.js 24 from 24.23.0 is also supported. Clone the [Accelerator](https://github.com/stackitcloud/stackit-landing-zone) next to this repository. For the reference run, put its local `main` branch at `ac2220bddc5ed22240e52e6036f4aad2911484b7`.
 
 ```sh
 npm --prefix ../stackit-landing-zone/landing-zone-configurator/app ci \
-  --ignore-scripts --workspace=@lzc/contracts --workspace=@lzc/domain --include-workspace-root
+  --engine-strict=false --ignore-scripts \
+  --workspace=@lzc/contracts --workspace=@lzc/domain --include-workspace-root
 npm --prefix ../stackit-landing-zone/landing-zone-configurator/app run build:packages
 npm ci --ignore-scripts
 LZ_ACCELERATOR_DIR=../stackit-landing-zone npm test
 ```
+
+The reference Configurator workspace pins Node.js 24 for its full application. On Node.js 26, the first command allows the resulting `EBADENGINE` warning for this compiler-only install. Use the Configurator's own Node.js requirements when building its full application.
 
 Configure a local MCP client to run `node /absolute/path/to/stackit-landing-zone-mcp/src/server.mjs`. Pass an absolute `LZ_ACCELERATOR_DIR` to the process. Use a trusted checkout and rebuild the upstream packages after switching refs. Set `LZ_ACCELERATOR_REF` to select another checked-out ref. The default is `main`. The process binds the selected ref to a commit on startup. It checks both native input files against the reference contracts. Changed contracts require requalification.
 
@@ -20,7 +23,7 @@ For a local Streamable HTTP test, set `LZ_MCP_HTTP_PORT=18767` and run the same 
 
 ## Packaged runs and Cloud Foundry
 
-`node scripts/package.mjs /path/to/clean/accelerator /new/output/directory [ref]` prepares an offline runtime. Build with Node.js 24.23.0 and npm 11.19.0. Set `LZ_MCP_NODE_LICENSE` to the license file matching the Node binary to include a redistributable runtime for the build platform. The selected checkout must be on the requested ref. The bundle records the exact source commit.
+`node scripts/package.mjs /path/to/clean/accelerator /new/output/directory [ref]` prepares an offline runtime. CI builds with Node.js 26.15.0 and its bundled npm 11.21.3. Set `LZ_MCP_NODE_LICENSE` to the license file matching the Node binary to include a redistributable runtime for the build platform. The selected checkout must be on the requested ref. The bundle records the exact source commit.
 
 See the [local and Cloud Foundry instructions](deploy/cloud-foundry/README.md) for client setup and Dev/Prod access. The initial hosted release allows anonymous calls. The same service supports an OAuth-authenticated mode.
 

@@ -43,9 +43,12 @@ if (
 	);
 }
 await mkdir(target);
+// The pinned Configurator app declares Node 24 for its full workspace.
+// MCP only installs and compiles its contracts and domain workspaces here.
 npm(
 	app,
 	"ci",
+	"--engine-strict=false",
 	"--ignore-scripts",
 	"--no-audit",
 	...workspaceArgs,

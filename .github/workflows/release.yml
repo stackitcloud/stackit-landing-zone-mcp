@@ -45,10 +45,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24.23.0'
+          node-version-file: .node-version
       - name: Build runtime and verify Accelerator integration
         run: |
-          npm install --global --ignore-scripts --no-audit npm@11.19.0
           npm ci --ignore-scripts --no-audit
           git -C .build/accelerator branch -f main HEAD
           export LZ_MCP_NODE_LICENSE="$(dirname "$(readlink -f "$(command -v node)")")/../LICENSE"
