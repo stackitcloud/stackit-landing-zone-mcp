@@ -357,5 +357,10 @@ if (process.env.LZ_MCP_HTTP_PORT || process.env.PORT) {
 	const { startHttp } = await import("./http.mjs");
 	await startHttp(createLandingZoneServer);
 } else {
-	await createLandingZoneServer().connect(new StdioServerTransport());
+	const transport = new StdioServerTransport();
+	if (process.env.LZ_MCP_TRACE_STDIO === "1") {
+		const { traceStdio } = await import("./trace-stdio.mjs");
+		traceStdio(transport);
+	}
+	await createLandingZoneServer().connect(transport);
 }

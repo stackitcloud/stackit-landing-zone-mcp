@@ -1,14 +1,16 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
 	mkdir,
 	mkdtemp,
 	readFile,
+	readdir,
 	rename,
 	rm,
 	writeFile,
 } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -20,12 +22,25 @@ const revision = (
 if (!/^[0-9a-f]{40}$/.test(revision))
 	throw new Error("Invalid Accelerator commit in deploy/accelerator.lock.");
 
-const head = execFileSync("git", ["rev-parse", "HEAD"], {
-	cwd: root,
-	encoding: "utf8",
-}).trim();
+const source = await readdir(join(root, "src"), { recursive: true, withFileTypes: true });
+const inputs = [
+	"package.json",
+	"package-lock.json",
+	"scripts/package.mjs",
+	...source.filter((entry) => entry.isFile()).map((entry) =>
+		relative(root, join(entry.parentPath, entry.name)),
+	),
+].sort();
+const fingerprint = createHash("sha256");
+for (const input of inputs) {
+	const digest = createHash("sha256").update(await readFile(join(root, input))).digest("hex");
+	fingerprint.update(`${input}\0${digest}\n`);
+}
 const nodeMajor = process.versions.node.split(".")[0];
-const bundle = join(store, `${head}-${revision}-${process.platform}-${process.arch}-${nodeMajor}`);
+const bundle = join(
+	store,
+	`${fingerprint.digest("hex")}-${revision}-${process.platform}-${process.arch}-${nodeMajor}`,
+);
 await mkdir(store, { recursive: true });
 
 if (!existsSync(bundle)) {

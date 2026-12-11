@@ -12,6 +12,8 @@ With Git and Node.js 26.15.0 LTS (including npm) installed, clone this repositor
 
 The first launch fetches the pinned Accelerator commit and prepares the compiler and dependencies. Later launches reuse the prepared files under `.build/local-mcp` and work offline. To prepare them before Gemini connects, run `/Users/yourname/projects/stackit-landing-zone-mcp/start-mcp.sh --prepare` once from Terminal. This also records the absolute Node executable for desktop sessions that use a different `PATH`.
 
+If Gemini reports a generic connection error, temporarily append `--diagnose` to the command. The launcher writes startup and MCP handshake metadata to `.build/local-mcp/gemini-start.log`. The protocol trace omits request arguments and tool results.
+
 ## Run the prototype
 
 Use Node.js 26.15.0 LTS with its bundled npm 11.21.3. Node.js 24 from 24.23.0 is also supported. Clone the [Accelerator](https://github.com/stackitcloud/stackit-landing-zone) next to this repository. For the reference run, put its local `main` branch at `ac2220bddc5ed22240e52e6036f4aad2911484b7`.
