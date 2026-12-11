@@ -28,7 +28,7 @@ jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/poc/configuration' && (inputs.stage == 'dev' || inputs.stage == 'prod')
     runs-on: ubuntu-latest
-    timeout-minutes: 105
+    timeout-minutes: 160
     environment:
       name: lzc-${{ inputs.stage }}-mcp-release
       url: ${{ inputs.stage == 'prod' && 'https://mcp.landing-zone.runs.onstackit.cloud/mcp' || 'https://mcp-dev.landing-zone.runs.onstackit.cloud/mcp' }}

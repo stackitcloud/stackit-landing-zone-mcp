@@ -44,15 +44,23 @@ const origin = process.env.MCP_DEPLOY_ORIGIN;
 const endpoint = `${origin}/mcp`;
 const discovery = `${origin}/.well-known/oauth-protected-resource/mcp`;
 const opts = () => ({ redirect: 'error', signal: AbortSignal.timeout(6000) });
-const waitSeconds = Number(process.env.MCP_TLS_WAIT_SECONDS ?? 3600);
+const waitSeconds = Number(process.env.MCP_TLS_WAIT_SECONDS ?? 7200);
 assert.ok(Number.isInteger(waitSeconds) && waitSeconds > 0, "Invalid MCP_TLS_WAIT_SECONDS");
 const deadline = Date.now() + waitSeconds * 1000;
 let ready = false;
+let lastFailure;
 do {
-  ready = await fetch(`${origin}/healthz`, opts()).then((r) => r.ok, () => false);
+  try {
+    const response = await fetch(`${origin}/healthz`, opts());
+    ready = response.ok;
+    lastFailure = `HTTP ${response.status}`;
+    await response.body?.cancel();
+  } catch (error) {
+    lastFailure = error.cause?.code ?? error.name;
+  }
   if (!ready) await new Promise((resolve) => setTimeout(resolve, 10000));
 } while (!ready && Date.now() < deadline);
-assert.ok(ready, 'CF route failed HTTPS readiness');
+assert.ok(ready, `CF route failed HTTPS readiness after ${waitSeconds}s (${lastFailure})`);
 const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
 const request = (method, params = {}) => fetch(endpoint, {
   ...opts(), method: 'POST', headers,
