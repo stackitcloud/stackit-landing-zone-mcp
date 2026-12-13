@@ -2,6 +2,17 @@
 
 The MCP server uses the Landing Zone Configurator compiler packages to validate and export native variables through MCP. It supports stdio and Streamable HTTP. The export endpoints return file contents and source provenance in their MCP response.
 
+## Connect to the hosted MCP server
+
+Add a remote MCP server in your AI client. Select **Streamable HTTP** and
+enter this **production URL**.
+
+```text
+https://mcp.landing-zone.runs.onstackit.cloud/mcp
+```
+
+The hosted server works without a local installation. For local setup, see the options below.
+
 ## Gemini for macOS
 
 With Git and Node.js 26.15.0 LTS (including npm) installed, clone this repository. Open **Local MCP** in Gemini for macOS and enter `STACKIT Landing Zone` as the name and `Select and configure STACKIT Landing Zones and export Terraform tfvars.` as the description. Use the launcher’s absolute path as the command:
