@@ -35,7 +35,7 @@ const scenarioFile =
 
 async function connect(t, directory = source, selectedRef = ref) {
 	const client = new Client({
-		name: "landing-zone-prototype-tests",
+		name: "landing-zone-mcp-tests",
 		version: "0.0.1",
 	});
 	t.after(() => client.close());
@@ -103,7 +103,7 @@ test("Streamable HTTP serves current and legacy MCP clients as JSON", {
 		(await fetch(url, { headers: { Origin: "https://example.test" } })).status,
 		403,
 	);
-	const client = new Client({ name: "http-prototype-tests", version: "0.0.1" });
+	const client = new Client({ name: "http-mcp-tests", version: "0.0.1" });
 	t.after(() => client.close());
 	await client.connect(new StreamableHTTPClientTransport(url));
 	const result = await call(client, "find_platform_templates", {
@@ -251,6 +251,24 @@ test("MCP discovery, reviewed knowledge and template selection", async (t) => {
 	);
 });
 
+test("Firewall exports link the matching image setup outside the HCL file", async (t) => {
+	const client = await connect(t);
+	const result = await call(client, "export_platform_tfvars", {
+		templateId: "hub-and-spoke-firewall",
+		revision,
+		organizationId,
+		ownerEmail: "owner@example.test",
+		companyName: "Example GmbH",
+		companyCode: "exg",
+	});
+	assert.equal(result.ok, true, JSON.stringify(result.issues));
+	assert.ok(result.firewallImage.setup.includes(`/${revision}/docs/getting-started.md#`));
+	assert.equal(result.firewallImage.repository, "https://github.com/stackitcloud/stackit-landing-zone-opnsense");
+	const variables = await parse(result.filename, result.content);
+	assert.ok(variables.connectivity.firewall);
+	assert.equal(variables.firewallImage, undefined);
+});
+
 test("Configurator scenario editor-audit-complete: canonical Platform HCL export", async (t) => {
 	const client = await connect(t);
 	const scenarios = await readFile(join(source, scenarioFile), "utf8");
@@ -274,6 +292,7 @@ test("Configurator scenario editor-audit-complete: canonical Platform HCL export
 	assert.equal(result.ok, true, JSON.stringify(result));
 	assert.equal(result.filename, "platform.tfvars");
 	assert.equal(result.entrypoint, "src");
+	assert.equal(result.firewallImage, undefined);
 	const variables = await parse(result.filename, result.content);
 	assert.equal(variables.organization_id, organizationId);
 	assert.deepEqual(variables.audit_logs, input.overrides.audit_logs);
@@ -382,19 +401,19 @@ test("loads an alternate Git ref and stops on a changed native input contract", 
 	git("add", "src");
 	git("commit", "-qm", "Native input contracts");
 	const main = git("rev-parse", "HEAD");
-	git("switch", "-qc", "feature/prototype");
+	git("switch", "-qc", "feature/mcp");
 	git("commit", "-q", "--allow-empty", "-m", "Alternative source revision");
 	const alternate = git("rev-parse", "HEAD");
 	const dist = "landing-zone-configurator/app/packages/domain/dist";
 	await mkdir(join(directory, dirname(dist)), { recursive: true });
 	await symlink(join(source, dist), join(directory, dist), "dir");
-	const client = await connect(t, directory, "feature/prototype");
+	const client = await connect(t, directory, "feature/mcp");
 	const matches = await call(client, "find_platform_templates", {
 		centralNetwork: false,
 	});
 	assert.notEqual(matches.revision, main);
 	assert.equal(matches.revision, alternate);
-	assert.equal(matches.ref, "feature/prototype");
+	assert.equal(matches.ref, "feature/mcp");
 	const inputFile = join(directory, files[1]);
 	await writeFile(
 		inputFile,
@@ -402,7 +421,7 @@ test("loads an alternate Git ref and stops on a changed native input contract", 
 	);
 	git("commit", "-qam", "Change the Application contract");
 	await assert.rejects(
-		connect(t, directory, "feature/prototype"),
+		connect(t, directory, "feature/mcp"),
 		/Unqualified Accelerator input contract/,
 	);
 });

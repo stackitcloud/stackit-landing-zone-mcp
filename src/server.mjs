@@ -70,6 +70,15 @@ function checkRevision(selected) {
 		);
 }
 
+function platformNetworks(values) {
+	const regional = Object.values(values.connectivity_regions ?? {});
+	return regional.length ? regional : [values.connectivity ?? {}];
+}
+
+function hasFirewall(network) {
+	return network.firewall != null || Object.keys(network.firewalls ?? {}).length > 0;
+}
+
 function file(entrypoint, filename, content) {
 	return { ok: true, ref, revision, entrypoint, filename, content };
 }
@@ -131,24 +140,15 @@ tool(
 	(criteria) => {
 		const matches = domain.catalogue.templates.flatMap(
 			({ id, source: path, values }) => {
-				const regionalNetworks = Object.values(
-					values.connectivity_regions ?? {},
-				);
-				const networks = regionalNetworks.length
-					? regionalNetworks
-					: [values.connectivity ?? {}];
+				const networks = platformNetworks(values);
 				const areaCount = (network) =>
 					Object.keys(network.network_areas ?? {}).length +
 					Number(network.network_area != null);
 				const features = {
 					centralNetwork: networks.some((network) => areaCount(network) > 0),
-					firewall: networks.some(
-						(network) =>
-							network.firewall != null ||
-							Object.keys(network.firewalls ?? {}).length > 0,
-					),
+					firewall: networks.some(hasFirewall),
 					multipleAreas: networks.some((network) => areaCount(network) > 1),
-					multipleRegions: regionalNetworks.length > 1,
+					multipleRegions: networks.length > 1,
 				};
 				if (
 					!Object.entries(criteria).every(
@@ -256,6 +256,13 @@ tool(
 			return { ok: false, ref, revision, issues: findings };
 		return {
 			...file("src", "platform.tfvars", domain.exportCommonTfvars(draft)),
+			...(platformNetworks(values).some(hasFirewall) && {
+				firewallImage: {
+					setup: `${upstream}/docs/getting-started.md#2-download-the-opnsense-firewall-image-hub-spoke--firewall-only`,
+					repository: "https://github.com/stackitcloud/stackit-landing-zone-opnsense",
+					instructions: "Prepare the OPNsense image in the matching Accelerator checkout before OpenTofu plan and apply. Keep the same image selection for both.",
+				},
+			}),
 			findings,
 		};
 	},

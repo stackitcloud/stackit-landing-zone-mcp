@@ -2,7 +2,7 @@
   "title": "NSI Hub-and-Spoke mit HA-Firewall und Application Landing Zones",
   "reference": {
     "branch": "main",
-    "commit": "ac2220bddc5ed22240e52e6036f4aad2911484b7",
+    "commit": "b0f04b6faf1dd9e2defe977952cb9160a7f62e72",
     "baseTemplate": "hub-and-spoke-firewall",
     "platformRoot": "src",
     "applicationRoot": "src/application"
@@ -12,7 +12,7 @@
     "Verwende ausschließlich synthetische Daten. Organisations-ID, Namen, E-Mails, Adressen, Katalogfreigaben und der später bereitgestellte Platform-Contract sind Testdaten. In einem echten Lauf liefert die Firma ihre eigene STACKIT-Org-ID und prüft Zielregion, Tarife und Adressen.",
     "Der Assistant nennt offene Entscheidungen, führt den bestätigten Entwurf weiter und exportiert erst auf ausdrückliche Aufforderung. Gleichbleibende Werte dürfen sich bei Teiländerungen nicht ändern. Kein Terraform oder OpenTofu Init, Plan, Apply oder Destroy, keine Publikation und keine Zugangsdaten.",
     "Am Ende jeder Phase sichert der Testende den strukturierten Entwurf als Test-Checkpoint außerhalb des Chats. Wenn der Client keine Entwurfsspeicherung anbietet, geht der Entwurf als JSON in den nächsten Chat. Kennungen, Ref, Commit, bestätigte Werte, offene Entscheidungen und letzter Prüfstatus reisen mit.",
-    "Die Offline-Sollwerte beschreiben den angestrebten Vollumfang. Der aktuelle Prototyp enthält keinen Chat-übergreifenden Entwurfsspeicher, keinen eigenständigen Sandbox-Export und keine laufenden Katalogabfragen. Ein sauber gemeldeter Blocker ist ein bestandenes Fehlerverhalten und ein offener Punkt für die positive Abnahme."
+    "Die Offline-Sollwerte beschreiben den angestrebten Vollumfang. Der MCP-Server enthält keinen Chat-übergreifenden Entwurfsspeicher, keinen eigenständigen Sandbox-Export und keine laufenden Katalogabfragen. Ein sauber gemeldeter Blocker ist ein bestandenes Fehlerverhalten und ein offener Punkt für die positive Abnahme."
   ],
   "handoffPrompt": "Setze dieses Testszenario anhand des eingefügten Checkpoints fort. Prüfe Änderungsstand und Accelerator-Commit. Übernimm bestätigte Werte und offene Entscheidungen exakt. Frage nur nach neu benötigten Angaben. Warte mit einem Export auf meine ausdrückliche Aufforderung. Hier ist der Checkpoint aus dem vorherigen Chat:",
   "phases": [
@@ -190,7 +190,7 @@
   ],
   "fixtures": {
     "platformExportArguments": {
-      "revision": "ac2220bddc5ed22240e52e6036f4aad2911484b7",
+      "revision": "b0f04b6faf1dd9e2defe977952cb9160a7f62e72",
       "templateId": "hub-and-spoke-firewall",
       "organizationId": "11111111-2222-4333-8444-555555555555",
       "ownerEmail": "plattform@nordstern.example",
@@ -430,20 +430,20 @@
       ]
     }
   },
-  "knownPrototypeBoundaries": [
+  "knownLimitations": [
     "MCP ist derzeit zustandslos. Der Checkpoint ist eine manuelle Übergabe zwischen Chats, bis ein editierbarer Entwurfsvertrag existiert.",
-    "Der Prototyp akzeptiert im Platform-Export ganze Werte pro Root-Feld. Beim Ergänzen von DNS oder VPN muss der gesamte bestätigte connectivity-Wert erhalten bleiben.",
-    "Der aktuelle MCP-Prototyp bietet keinen kombinierten Export aus separaten Editor-Projektvorlagen. Der Configurator hat dafür bereits einen nativen Beispielexport im Root src.",
+    "Der MCP-Server akzeptiert im Platform-Export ganze Werte pro Root-Feld. Beim Ergänzen von DNS oder VPN muss der gesamte bestätigte connectivity-Wert erhalten bleiben.",
+    "Der MCP-Server bietet keinen kombinierten Export aus separaten Editor-Projektvorlagen. Der Configurator hat dafür bereits einen nativen Beispielexport im Root src.",
     "Der separate Application-Compiler prüft Auditanbindung und granulare Rollen gegen freigegebene ausführbare Accelerator-Revisionen. Der gepinnte Checkout-Commit ist nicht die im Configurator geprüfte Application-Revision. Erwarteter aktueller Befund ist eine klare Quellstandsdiagnose, keine Umgehung durch Ändern der SHA oder durch Owner-Fallback."
   ],
   "sources": [
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/src/variables.tf",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/src/config/hub-and-spoke-firewall.tfvars",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/src/application/README.md",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/landing-zone-configurator/app/scripts/assistant-scenarios.ts",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/landing-zone-configurator/docs/assistant-knowledge/project-templates.md",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/landing-zone-configurator/docs/assistant-knowledge/sandbox-projects.md",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/landing-zone-configurator/app/packages/domain/src/accelerator-example.ts",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/ac2220bddc5ed22240e52e6036f4aad2911484b7/landing-zone-configurator/app/packages/domain/src/application-plan.ts"
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/src/variables.tf",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/src/config/hub-and-spoke-firewall.tfvars",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/src/application/README.md",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/landing-zone-configurator/app/scripts/assistant-scenarios.ts",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/landing-zone-configurator/docs/assistant-knowledge/project-templates.md",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/landing-zone-configurator/docs/assistant-knowledge/sandbox-projects.md",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/landing-zone-configurator/app/packages/domain/src/accelerator-example.ts",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/landing-zone-configurator/app/packages/domain/src/application-plan.ts"
   ]
 }
