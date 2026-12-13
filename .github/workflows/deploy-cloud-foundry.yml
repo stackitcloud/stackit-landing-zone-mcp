@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/poc/configuration' && (inputs.stage == 'dev' || inputs.stage == 'prod')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.stage == 'dev' || inputs.stage == 'prod')
     runs-on: ubuntu-latest
     timeout-minutes: 160
     environment:
