@@ -16,7 +16,7 @@ If Gemini reports a generic connection error, temporarily append `--diagnose` to
 
 ## Run the server
 
-Use Node.js 26.15.0 LTS with its bundled npm 11.21.3. Node.js 24 from 24.23.0 is also supported. Clone the [Accelerator](https://github.com/stackitcloud/stackit-landing-zone) next to this repository. For the reference run, put its local `main` branch at `b0f04b6faf1dd9e2defe977952cb9160a7f62e72`.
+Use Node.js 26.15.0 LTS with its bundled npm 11.21.3. Node.js 24 from 24.23.0 is also supported. Clone the [Accelerator](https://github.com/stackitcloud/stackit-landing-zone) next to this repository. For the reference run, put its local `main` branch at `8324198ce0694b9f91df48624e04f460e3bbd2ea`.
 
 ```sh
 npm --prefix ../stackit-landing-zone/landing-zone-configurator/app ci \

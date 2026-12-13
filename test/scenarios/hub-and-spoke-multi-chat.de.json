@@ -2,7 +2,7 @@
   "title": "NSI Hub-and-Spoke mit HA-Firewall und Application Landing Zones",
   "reference": {
     "branch": "main",
-    "commit": "b0f04b6faf1dd9e2defe977952cb9160a7f62e72",
+    "commit": "8324198ce0694b9f91df48624e04f460e3bbd2ea",
     "baseTemplate": "hub-and-spoke-firewall",
     "platformRoot": "src",
     "applicationRoot": "src/application"
@@ -190,7 +190,7 @@
   ],
   "fixtures": {
     "platformExportArguments": {
-      "revision": "b0f04b6faf1dd9e2defe977952cb9160a7f62e72",
+      "revision": "8324198ce0694b9f91df48624e04f460e3bbd2ea",
       "templateId": "hub-and-spoke-firewall",
       "organizationId": "11111111-2222-4333-8444-555555555555",
       "ownerEmail": "plattform@nordstern.example",
@@ -437,13 +437,13 @@
     "Der separate Application-Compiler prüft Auditanbindung und granulare Rollen gegen freigegebene ausführbare Accelerator-Revisionen. Der gepinnte Checkout-Commit ist nicht die im Configurator geprüfte Application-Revision. Erwarteter aktueller Befund ist eine klare Quellstandsdiagnose, keine Umgehung durch Ändern der SHA oder durch Owner-Fallback."
   ],
   "sources": [
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/src/variables.tf",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/src/config/hub-and-spoke-firewall.tfvars",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/src/application/README.md",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/landing-zone-configurator/app/scripts/assistant-scenarios.ts",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/landing-zone-configurator/docs/assistant-knowledge/project-templates.md",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/landing-zone-configurator/docs/assistant-knowledge/sandbox-projects.md",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/landing-zone-configurator/app/packages/domain/src/accelerator-example.ts",
-    "https://github.com/stackitcloud/stackit-landing-zone/blob/b0f04b6faf1dd9e2defe977952cb9160a7f62e72/landing-zone-configurator/app/packages/domain/src/application-plan.ts"
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/8324198ce0694b9f91df48624e04f460e3bbd2ea/src/variables.tf",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/8324198ce0694b9f91df48624e04f460e3bbd2ea/src/config/hub-and-spoke-firewall.tfvars",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/8324198ce0694b9f91df48624e04f460e3bbd2ea/src/application/README.md",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/8324198ce0694b9f91df48624e04f460e3bbd2ea/landing-zone-configurator/app/scripts/assistant-scenarios.ts",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/8324198ce0694b9f91df48624e04f460e3bbd2ea/landing-zone-configurator/docs/assistant-knowledge/project-templates.md",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/8324198ce0694b9f91df48624e04f460e3bbd2ea/landing-zone-configurator/docs/assistant-knowledge/sandbox-projects.md",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/8324198ce0694b9f91df48624e04f460e3bbd2ea/landing-zone-configurator/app/packages/domain/src/accelerator-example.ts",
+    "https://github.com/stackitcloud/stackit-landing-zone/blob/8324198ce0694b9f91df48624e04f460e3bbd2ea/landing-zone-configurator/app/packages/domain/src/application-plan.ts"
   ]
 }
