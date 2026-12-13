@@ -1,6 +1,6 @@
-# STACKIT Landing Zone MCP prototype
+# STACKIT Landing Zone MCP Server
 
-This prototype uses the existing Landing Zone Configurator compiler packages to validate and export native variables through MCP. It supports stdio and Streamable HTTP. The export endpoints return file contents and source provenance in their MCP response.
+The MCP server uses the Landing Zone Configurator compiler packages to validate and export native variables through MCP. It supports stdio and Streamable HTTP. The export endpoints return file contents and source provenance in their MCP response.
 
 ## Gemini for macOS
 
@@ -14,9 +14,9 @@ The first launch fetches the pinned Accelerator commit and prepares the compiler
 
 If Gemini reports a generic connection error, temporarily append `--diagnose` to the command. The launcher writes startup and MCP handshake metadata to `.build/local-mcp/gemini-start.log`. The protocol trace omits request arguments and tool results.
 
-## Run the prototype
+## Run the server
 
-Use Node.js 26.15.0 LTS with its bundled npm 11.21.3. Node.js 24 from 24.23.0 is also supported. Clone the [Accelerator](https://github.com/stackitcloud/stackit-landing-zone) next to this repository. For the reference run, put its local `main` branch at `ac2220bddc5ed22240e52e6036f4aad2911484b7`.
+Use Node.js 26.15.0 LTS with its bundled npm 11.21.3. Node.js 24 from 24.23.0 is also supported. Clone the [Accelerator](https://github.com/stackitcloud/stackit-landing-zone) next to this repository. For the reference run, put its local `main` branch at `8324198ce0694b9f91df48624e04f460e3bbd2ea`.
 
 ```sh
 npm --prefix ../stackit-landing-zone/landing-zone-configurator/app ci \
@@ -52,15 +52,35 @@ GitHub Actions builds both offline packages without deployment credentials. The 
 | `application_targets` | Filters Public and Corporate targets from a supplied Platform contract. |
 | `export_application_tfvars` | Resolves a supplied Application template and Platform contract and renders `application.tfvars.json` for `src/application`. |
 
+## Deploying a platform with OPNsense
+
+When the exported configuration includes a firewall, `export_platform_tfvars`
+returns a `firewallImage` hint alongside the file. Follow its setup link in
+the matching Accelerator checkout. The [OPNsense repository](https://github.com/stackitcloud/stackit-landing-zone-opnsense)
+publishes the signed release metadata. The Accelerator downloads the QCOW2
+from STACKIT Object Storage on the machine running OpenTofu.
+
+For a new deployment with the pinned Accelerator, run these commands from
+`src/`. Run `select` once per deployment and reuse that lock with `prepare`
+before both plan and apply. Keep the checkout and lock with the saved plan.
+
+```sh
+node ../bin/opnsense-image.mjs select ./opnsense.lock.json
+node ../bin/opnsense-image.mjs prepare ./opnsense.lock.json
+```
+
+The MCP server only exports configuration. It never downloads the image or
+runs OpenTofu. Existing firewalls retain their installed firmware.
+
 ## Verification scope
 
 The tests use the MCP SDK to launch the server and call the tools. They derive expected values from the existing Configurator questions `editor-audit-complete`, `corporate-ipv4-explicit-proposal`, and `corporate-ipv4-automatic-proposal`, parse the Platform export as HCL, and compare the Application exports as JSON. They also check wrong targets, unknown fields, revision mismatches, and an incompatible native input contract. These scripted tests cover configuration and export. Natural-language tool selection needs a separate model run.
 
 The reference smoke run also replayed the unchanged `editor-audit-complete` and `corporate-ipv4-automatic-proposal` questions through a local AI client. The prompts supplied synthetic inputs for the selected Platform and the existing Application template. The Platform export retained the requested retention, ACL and Object Lock settings. The Application export changed `/26` to `null` and preserved the other resolved values.
 
-The [multi-chat Hub-and-Spoke acceptance scenario](test/scenarios/hub-and-spoke-multi-chat.de.json) specifies German user turns, expected checks, handoffs, and synthetic Platform and Application fixtures. It covers the target behavior and records current prototype gaps. The standard test command does not replay the natural-language conversation.
+The [multi-chat Hub-and-Spoke acceptance scenario](test/scenarios/hub-and-spoke-multi-chat.de.json) specifies German user turns, expected checks, handoffs, and synthetic Platform and Application fixtures. It covers the target behavior and records current limitations. The standard test command does not replay the natural-language conversation.
 
-The prototype covers configuration and export. Permanent hosting, catalog access for a specific STACKIT project, and the full Configurator Assistant and editor feature set remain outside this check. Application exports require a Platform contract and a Configurator-form template. The same source checkout supplies both compilers.
+The server supports configuration and export. Permanent hosting, catalog access for a specific STACKIT project, and the full Configurator Assistant and editor feature set remain outside this check. Application exports require a Platform contract and a Configurator-form template. The same source checkout supplies both compilers.
 
 ## License
 

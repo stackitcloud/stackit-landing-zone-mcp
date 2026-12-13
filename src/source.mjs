@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// Native input contracts reviewed for this prototype. Requalify before updating.
+// Native input contracts reviewed for the MCP server. Requalify before updating.
 const nativeInputs = {
 	"src/variables.tf": "650bc04077b25146356e18f2e88e440f36b6981e",
 	"src/application/variables.tf": "142fcd982517f7ae3a71a895bfdf6b0f8bb099f6",
